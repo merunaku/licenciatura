@@ -107,9 +107,9 @@ window.TheaterApp = window.TheaterApp || {};
     'RUBIO', 'SAYER', 'VELÁZQUEZ', 'VÉLIZ', 'URRA', 'RIFFO'
   ];
 
-  // Orden de bajada del escenario por escalera derecha AO:
-  // Primero Fila 1 (ADASME..BRAVO) y Fila 2 (CARRIZO..FUENTES).
-  // Mientras tanto, Fila 3 y 4 (GALLARDO..RIFFO) esperan arriba hasta que pase toda la fila anterior por el lado del profesor.
+  // Orden de bajada del escenario:
+  // Onda 1: ADASME .. FUENTES
+  // Onda 2 (inicia apenas FUENTES llega a U5 al lado de Profe): GALLARDO .. RIFFO
   const DESCENT_ORDER_NAMES = [
     'ADASME', 'AEDO', 'ALDEA', 'ARCE', 'BALANTA', 'BARRERA', 'BRAVO',
     'CARRIZO', 'CERNA', 'CIFUENTES', 'CORTÉS', 'CORTES', 'ESTRADA', 'FERNANDEZ', 'FUENTES',
@@ -141,10 +141,10 @@ window.TheaterApp = window.TheaterApp || {};
       return { coord, zone: 'Pasillo transversal frontal de platea (C10:AO10)' };
     }
     if (c === COLS.K && r >= 11 && r <= 63) {
-      return { coord, zone: 'Pasillo lateral izquierdo de platea (K11:K63)' };
+      return { coord, zone: 'Pasillo lateral izquierdo (K11:K63)' };
     }
     if (c === COLS.AE && r >= 11 && r <= 64) {
-      return { coord, zone: r === 64 ? 'Acceso / Salida principal del teatro (AE64)' : 'Pasillo lateral derecho de platea (AE11:AE64)' };
+      return { coord, zone: r === 64 ? 'Acceso / Salida principal del teatro (AE64)' : 'Pasillo lateral derecho (AE11:AE64)' };
     }
     if (r >= 11 && r <= 33) {
       if (c >= 3 && c <= 10) return { coord, zone: 'Platea sector izquierdo · Butacas (C:J)' };

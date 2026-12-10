@@ -2,10 +2,12 @@
  * choreography.js
  * Motor matemático de rutas Manhattan, interpolación por pasos de cuadrícula
  * y construcción determinista de las 5 etapas coreográficas:
- * - Uso exclusivo de la escalera lateral derecha en columna AO (AO10 <-> AO5).
- * - En Etapa 4, la fila de GALLARDO a RIFFO espera arriba hasta que toda la fila
- *   anterior (ADASME hasta FUENTES) pase por el lado del profesor antes de bajar.
- * - En Etapa 5, salida encadenada desde butacas hacia AE64 sin solapamiento.
+ * 1. Escaleras laterales en C y AO; pozo central completo (D7:AN9).
+ * 2. Uso exclusivo de la escalera lateral derecha en AO (AO10 <-> AO5).
+ * 3. Bajada del escenario: inicia desde ADASME hasta FUENTES, y apenas FUENTES
+ *    llega al lado del profesor (U5, junto a U6), inicia la salida la fila de GALLARDO a RIFFO.
+ * 4. Salida final desde los asientos: cada fila espera a que el último alumno
+ *    de la fila anterior salga al pasillo AE, y nadie se solapa al bajar hacia AE64.
  */
 window.TheaterApp = window.TheaterApp || {};
 
@@ -135,7 +137,7 @@ window.TheaterApp = window.TheaterApp || {};
     });
     const stage2End = sit1Start + 10;
 
-    // --- ETAPA 3: Subida de a uno usando EXCLUSIVAMENTE la escalera derecha AO10 -> AO5 ---
+    // --- ETAPA 3: Subida de a uno usando EXCLUSIVAMENTE escalera derecha AO10->AO5 ---
     const tProfeU6 = addSeg(
       profe,
       stage2End,
@@ -193,27 +195,25 @@ window.TheaterApp = window.TheaterApp || {};
     const stage3End = Math.ceil(maxStage3End) + 8;
 
     // --- ETAPA 4: Bajada por escalera derecha AO5 -> AO10 ---
-    // Primero baja la fila anterior (ADASME hasta FUENTES, grupos 1 y 2) pasando por el lado del profesor (U5 -> AO5).
-    // La fila siguiente (GALLARDO hasta RIFFO, grupos 3 y 4) espera en sus puestos hasta que FUENTES cruce completamente hacia AO10.
+    // Inicia desde ADASME hasta FUENTES. Al llegar FUENTES al lado del profesor (U5, junto a U6),
+    // inicia la salida la fila de GALLARDO a RIFFO.
     const descentOrdered = [...students].sort((a, b) => a.descentOrderIdx - b.descentOrderIdx);
     const frontWave = descentOrdered.filter((s) => s.group === 1 || s.group === 2); // ADASME .. FUENTES
     const backWave = descentOrdered.filter((s) => s.group === 3 || s.group === 4);  // GALLARDO .. RIFFO
 
     let descentCursor = stage3End;
-    let maxFrontWaveExitStairStep = stage3End;
+    let fuentesAtProfeTime = stage3End;
     let maxStudentsStandingEnd = stage3End;
 
     frontWave.forEach((st) => {
       const standRow = st.seat2Row - 1;
-      const ptsToAO10 = buildPath([
-        { c: st.stageCol, r: st.stageRow },
-        { c: st.stageCol, r: 5 },
-        { c: COLS.AO, r: 5 },
-        { c: COLS.AO, r: 10 }
-      ]);
-      const endStairT = descentCursor + pathLength(ptsToAO10);
-      if (endStairT > maxFrontWaveExitStairStep) {
-        maxFrontWaveExitStairStep = endStairT;
+      if (st.name === 'FUENTES') {
+        const ptsToProfeSide = buildPath([
+          { c: st.stageCol, r: st.stageRow },
+          { c: st.stageCol, r: 5 },
+          { c: COLS.U, r: 5 }
+        ]);
+        fuentesAtProfeTime = descentCursor + pathLength(ptsToProfeSide);
       }
 
       const descentPts = buildPath([
@@ -235,8 +235,8 @@ window.TheaterApp = window.TheaterApp || {};
       descentCursor += 2.6;
     });
 
-    // Esperar a que toda la fila anterior (hasta FUENTES) haya bajado la escalera AO5->AO10 antes de mover GALLARDO..RIFFO
-    let backWaveCursor = Math.ceil(maxFrontWaveExitStairStep) + 2;
+    // Al llegar FUENTES al lado del profesor (U5), inicia la salida de GALLARDO a RIFFO
+    let backWaveCursor = Math.max(descentCursor, fuentesAtProfeTime);
 
     backWave.forEach((st) => {
       const standRow = st.seat2Row - 1;
@@ -253,7 +253,7 @@ window.TheaterApp = window.TheaterApp || {};
         st,
         backWaveCursor,
         descentPts,
-        `Bajando tras paso de fila anterior por escalera AO5→AO10 hacia ${colToLetter(st.seat2Col)}${standRow}`
+        `Bajando tras llegada de FUENTES junto a Profe por AO5→AO10 hacia ${colToLetter(st.seat2Col)}${standRow}`
       );
       if (endT > maxStudentsStandingEnd) maxStudentsStandingEnd = endT;
       backWaveCursor += 2.6;
@@ -286,7 +286,8 @@ window.TheaterApp = window.TheaterApp || {};
     });
     const stage4End = simultaneousSitStart + 10;
 
-    // --- ETAPA 5: Salida desde las butacas hacia afuera (AE64) SIN solapamiento ---
+    // --- ETAPA 5: Salida desde los asientos hacia AE64 sin solapamiento ---
+    // Cada fila espera a que el último alumno de la fila anterior salga al pasillo AE.
     const tProfeWaitExit = addSeg(
       profe,
       stage4End,
@@ -298,27 +299,33 @@ window.TheaterApp = window.TheaterApp || {};
       'Esperando en AE10 salida ordenada de las 4 filas'
     );
 
-    // Calculamos el instante exacto en que cada alumno entra al pasillo vertical AE
-    // garantizando al menos 1.5 celdas de separación vertical en AE para evitar solapamientos.
-    let lastAEEntryTime = tProfeWaitExit + 1;
+    let prevRowLastOutToAisleTime = tProfeWaitExit + 1;
     let maxStudentExitEnd = tProfeWaitExit;
 
     [1, 2, 3, 4].forEach((grp) => {
+      // Ordenar desde el asiento más cercano al pasillo AE (menor columna) hasta el último (mayor columna)
       const grpStudents = students
         .filter((s) => s.group === grp)
         .sort((a, b) => a.seat2Col - b.seat2Col);
 
+      // La fila completa espera a que el último de la fila anterior salga al pasillo AE
+      let rowStartBase = prevRowLastOutToAisleTime + 1.5;
       let prevStartInRow = -Infinity;
+      let lastAEEntryInThisRow = rowStartBase;
 
       grpStudents.forEach((st) => {
         const standRow = st.seat2Row - 1;
+        // Pasos desde su butaca hasta entrar al pasillo vertical AE
         const distToAE = 1 + (st.seat2Col - COLS.AE);
-        const minStartForAE = (lastAEEntryTime + 1.5) - distToAE;
-        const startT = Math.max(tProfeWaitExit + 2, prevStartInRow + 1.5, minStartForAE);
-
+        // Cada alumno parte al menos 1.5 pasos después que su compañero de fila,
+        // garantizando que nunca se solapen ni en el pasillo horizontal ni al girar en AE.
+        const startT = Math.max(rowStartBase, prevStartInRow + 1.5);
         const aeJunctionTime = startT + distToAE;
-        lastAEEntryTime = aeJunctionTime;
+
         prevStartInRow = startT;
+        if (aeJunctionTime > lastAEEntryInThisRow) {
+          lastAEEntryInThisRow = aeJunctionTime;
+        }
 
         const exitPts = buildPath([
           { c: st.seat2Col, r: st.seat2Row },
@@ -326,9 +333,13 @@ window.TheaterApp = window.TheaterApp || {};
           { c: COLS.AE, r: standRow },
           { c: COLS.AE, r: 64 }
         ]);
-        const endT = addSeg(st, startT, exitPts, 'Saliendo en fila india por pasillo AE hacia AE64');
+        const endT = addSeg(st, startT, exitPts, 'Saliendo en fila india por pasillo AE hacia salida AE64');
         if (endT > maxStudentExitEnd) maxStudentExitEnd = endT;
       });
+
+      // El último alumno de esta fila entra al pasillo AE en `lastAEEntryInThisRow`;
+      // la siguiente fila esperará hasta ese instante para levantarse y salir.
+      prevRowLastOutToAisleTime = lastAEEntryInThisRow;
     });
 
     const tProfeExitEnd = addSeg(

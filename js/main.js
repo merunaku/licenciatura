@@ -10,7 +10,7 @@
   const { createChoreography } = ns.CHOREO;
   const { screenToCell, renderFrame } = ns.RENDER;
 
-  const STORAGE_KEY = 'teatro_coreografia_state_v2';
+  const STORAGE_KEY = 'teatro_coreografia_state_v4';
   const SIM = createChoreography();
 
   const state = {
@@ -40,6 +40,7 @@
   let hoverCell = null;
   let hoverActor = null;
 
+  // Referencias DOM
   const canvas = document.getElementById('theaterCanvas');
   const ctx = canvas.getContext('2d');
   const btnPlayPause = document.getElementById('btnPlayPause');
@@ -70,7 +71,7 @@
     if (step < m.stage2End) return 'Etapa 2 · Sentarse en bloque derecho';
     if (step < m.stage3End) return 'Etapa 3 · Subida escalera derecha AO10→AO5';
     if (step < m.stage4End) return 'Etapa 4 · Bajada escalera derecha AO5→AO10';
-    return 'Etapa 5 · Salida ordenada sin solapamiento por AE64';
+    return 'Etapa 5 · Salida por filas sin solapamiento por AE64';
   }
 
   function applyCameraPreset(preset, immediate) {
@@ -158,6 +159,7 @@
     requestAnimationFrame(tick);
   }
 
+  // Eventos de UI
   btnPlayPause.addEventListener('click', () => {
     isPlaying = !isPlaying;
     btnPlayPause.textContent = isPlaying ? 'Pausar' : 'Reproducir';
@@ -194,6 +196,7 @@
     });
   });
 
+  // Eventos de Canvas (Pan, Zoom e Inspección)
   canvas.addEventListener('pointerdown', (e) => {
     camera.dragging = true;
     camera.dragStartX = e.clientX;
@@ -261,6 +264,7 @@
     camera.targetZoom = Math.min(4.0, Math.max(0.85, camera.targetZoom * factor));
   }, { passive: false });
 
+  // Inicialización
   loadState();
   syncControlsFromState();
   applyCameraPreset(state.cameraPreset, true);

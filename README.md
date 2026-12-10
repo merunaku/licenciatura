@@ -22,3 +22,4 @@ Visualización interactiva en HTML5 Canvas de una coreografía de 29 alumnos (di
 1. Sube todos los archivos de esta carpeta a la raíz de tu repositorio en GitHub.
 2. Ve a **Settings → Pages** en tu repositorio.
 3. En **Branch**, selecciona `main` (y carpeta `/root`) y haz clic en **Save**.
+4. Tu aplicación quedará publicada sin dependencias externas ni pasos de compilación (*build*).

@@ -57,11 +57,13 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Tipografía utilitaria */
 .lumi-headline-m { font-size: 1.5rem; line-height: 1.75rem; font-weight: 450; }
 .lumi-body-s { font-size: 0.8125rem; line-height: 1.0625rem; font-weight: 400; }
 .lumi-body-s-emphasized { font-size: 0.8125rem; line-height: 1.0625rem; font-weight: 550; }
 .lumi-label-s { font-size: 0.8125rem; line-height: 1.25rem; font-weight: 500; }
 
+/* Botones */
 .lumi-btn {
   display: inline-flex;
   align-items: center;
@@ -92,6 +94,7 @@ html, body {
 }
 .lumi-btn--bright:hover { background-color: var(--surface-container-high); }
 
+/* Control segmentado */
 .lumi-segmented-group {
   display: flex;
   background-color: var(--surface-container);
@@ -118,6 +121,7 @@ html, body {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
 }
 
+/* Slider */
 .lumi-slider {
   appearance: none;
   width: 100%;
