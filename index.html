@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Simulación Coreográfica de Teatro — Escaleras C y AO · Pozo Central</title>
+  <title>Simulación Coreográfica de Teatro — Sala Real y Foso Central</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300..700&family=Google+Sans+Code:ital,wght@0,400..700;1,400&display=swap" rel="stylesheet">
@@ -26,7 +26,7 @@
 
       <div class="viewport-card" id="viewport-zone">
         <div class="viewport-inner">
-          <canvas id="theaterCanvas" tabindex="0" role="application" aria-label="Plano interactivo del teatro con escenario, foso central, escaleras laterales C y AO, y desplazamiento de 29 alumnos y profesor"></canvas>
+          <canvas id="theaterCanvas" tabindex="0" role="application" aria-label="Plano interactivo del teatro con escenario, foso central amplio, escaleras laterales C y AO, y desplazamiento de 29 alumnos y profesor"></canvas>
         </div>
         <div class="hud-overlay" id="hudOverlay">
           <span class="hud-badge" id="hudCoord">AE34</span>
@@ -58,18 +58,18 @@
           <label class="lumi-label-s" for="stageSelect">Secuencia coreográfica</label>
           <select id="stageSelect" class="stage-select">
             <option value="all" selected>Todas las etapas (Ciclo completo 1 → 5)</option>
-            <option value="1">Etapa 1: Entrada secuencial por fila (cada fila espera a la anterior)</option>
+            <option value="1">Etapa 1: Entrada desde AE34 con Profe esperando en AE10</option>
             <option value="2">Etapa 2: Profe pasa a AG10 y las 4 filas se sientan</option>
             <option value="3">Etapa 3: Subida de a uno por escalera derecha AO10→AO5 junto a Profe</option>
-            <option value="4">Etapa 4: Bajada del escenario por escalera derecha AO5→AO10 sin solaparse</option>
-            <option value="5">Etapa 5: Salida secuencial por fila hacia AE64 (sin solapamiento)</option>
+            <option value="4">Etapa 4: Bajada por escalera derecha AO5→AO10 (espera Fila 3–4) y asiento</option>
+            <option value="5">Etapa 5: Profe espera en AE10 y salida sin solapamiento por AE64</option>
           </select>
         </div>
 
         <div class="speed-row">
           <label class="lumi-body-s" for="speedSlider">Velocidad</label>
           <div class="speed-slider-box">
-            <input type="range" id="speedSlider" class="lumi-slider" min="0.4" max="3.0" step="0.2" value="1.2" aria-label="Velocidad de simulación">
+            <input type="range" id="speedSlider" class="lumi-slider" min="0.4" max="3.0" step="0.2" value="1.2" style="--progress: 30.77%;" aria-label="Velocidad de simulación">
             <div class="lumi-slider-value" id="speedVal">1.2×</div>
           </div>
         </div>
@@ -77,7 +77,6 @@
     </div>
   </div>
 
-  <!-- Scripts modulares en orden de dependencia -->
   <script src="js/data.js"></script>
   <script src="js/choreography.js"></script>
   <script src="js/renderer.js"></script>

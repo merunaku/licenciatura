@@ -1,7 +1,8 @@
 /**
  * data.js
- * Constantes de cuadrícula (B-AO x 1-64), escaleras laterales en C y AO,
- * pozo central D7:AN9, nómina de alumnos y descripción de celdas.
+ * Constantes de cuadrícula, utilidades de conversión de columnas (B-AO),
+ * nómina de alumnos, posiciones de escenario/butacas y descripción de celdas.
+ * Escaleras laterales en columnas C y AO; pozo central amplio en D7:AN9.
  */
 window.TheaterApp = window.TheaterApp || {};
 
@@ -34,21 +35,21 @@ window.TheaterApp = window.TheaterApp || {};
   }
 
   const COLS = {
-    C:  letterToCol('C'),  // 3  (Escalera izquierda C5:C10)
+    C:  letterToCol('C'),  // 3  (Escalera lateral izquierda)
     D:  letterToCol('D'),  // 4  (Borde izquierdo del pozo central)
-    K:  letterToCol('K'),  // 11 (Pasillo lateral izquierdo platea)
+    K:  letterToCol('K'),  // 11
     N:  letterToCol('N'),  // 14
     O:  letterToCol('O'),  // 15
-    U:  letterToCol('U'),  // 21 (Puesto Profe sobre escenario/foso)
+    U:  letterToCol('U'),  // 21 (Puesto central de Profe U6)
     V:  letterToCol('V'),  // 22
     AB: letterToCol('AB'), // 28
     AC: letterToCol('AC'), // 29
-    AE: letterToCol('AE'), // 31 (Pasillo derecho platea y entrada/salida AE34:AE64)
+    AE: letterToCol('AE'), // 31 (Pasillo derecho platea / entrada AE34:AE64)
     AG: letterToCol('AG'), // 33
     AH: letterToCol('AH'), // 34
     AL: letterToCol('AL'), // 38
     AN: letterToCol('AN'), // 40 (Borde derecho del pozo central)
-    AO: letterToCol('AO')  // 41 (Escalera derecha AO5:AO10)
+    AO: letterToCol('AO')  // 41 (Escalera lateral derecha única en uso)
   };
 
   const ROW_META = [
@@ -106,9 +107,18 @@ window.TheaterApp = window.TheaterApp || {};
     'RUBIO', 'SAYER', 'VELÁZQUEZ', 'VÉLIZ', 'URRA', 'RIFFO'
   ];
 
+  // Orden de bajada del escenario por escalera derecha AO:
+  // Primero Fila 1 (ADASME..BRAVO) y Fila 2 (CARRIZO..FUENTES).
+  // Mientras tanto, Fila 3 y 4 (GALLARDO..RIFFO) esperan arriba hasta que pase toda la fila anterior por el lado del profesor.
+  const DESCENT_ORDER_NAMES = [
+    'ADASME', 'AEDO', 'ALDEA', 'ARCE', 'BALANTA', 'BARRERA', 'BRAVO',
+    'CARRIZO', 'CERNA', 'CIFUENTES', 'CORTÉS', 'CORTES', 'ESTRADA', 'FERNANDEZ', 'FUENTES',
+    'GALLARDO', 'GONZALEZ', 'LIZAMA', 'MARTINEZ', 'MIRANDA', 'MOYA', 'PINTO', 'PONCE',
+    'RIFFO', 'URRA', 'VÉLIZ', 'VELÁZQUEZ', 'SAYER', 'RUBIO'
+  ];
+
   function describeCell(c, r) {
     const coord = `${colToLetter(c)}${r}`;
-    // Escenario principal (C2:AO5)
     if (c >= COLS.C && c <= COLS.AO && r >= 2 && r <= 5) {
       if (r === 2 && c >= COLS.N && c <= COLS.AC) return { coord, zone: 'Escenario · Fila superior (N2:AC2)' };
       if (r === 4 && c >= COLS.O && c <= COLS.AB) return { coord, zone: 'Escenario · Fila media (O4:AB4)' };
@@ -118,26 +128,23 @@ window.TheaterApp = window.TheaterApp || {};
     if (c === COLS.U && r === 6) {
       return { coord, zone: 'Puesto central de Profe sobre el foso (U6)' };
     }
-    // Todo lo central entre C y AO (D7:AN9) es pozo de orquesta infranqueable
     if (c >= COLS.D && c <= COLS.AN && r >= 7 && r <= 9) {
-      return { coord, zone: 'POZO DE ORQUESTA CENTRAL (D7:AN9 · infranqueable)' };
+      return { coord, zone: 'POZO CENTRAL DE ORQUESTA (D7:AN9 · foso hundido infranqueable)' };
     }
-    // Escaleras laterales en C y AO (filas 5..10)
     if (c === COLS.C && r >= 5 && r <= 10) {
-      return { coord, zone: `Escalera lateral izquierda (C5:C10) · Peldaño ${r - 4} (solo decorativa/auxiliar)` };
+      return { coord, zone: `Escalera lateral izquierda · Peldaño ${r - 4} (C5:C10 · sin uso en coreografía)` };
     }
     if (c === COLS.AO && r >= 5 && r <= 10) {
-      return { coord, zone: `Escalera lateral derecha activa (AO5:AO10) · Peldaño ${11 - r}` };
+      return { coord, zone: `Escalera lateral derecha única · Peldaño ${11 - r} (AO10↔AO5)` };
     }
-    // Pasillo transversal frontal de platea (C10:AO10)
     if (r === 10 && c >= COLS.C && c <= COLS.AO) {
       return { coord, zone: 'Pasillo transversal frontal de platea (C10:AO10)' };
     }
     if (c === COLS.K && r >= 11 && r <= 63) {
-      return { coord, zone: 'Pasillo lateral izquierdo (K11:K63)' };
+      return { coord, zone: 'Pasillo lateral izquierdo de platea (K11:K63)' };
     }
     if (c === COLS.AE && r >= 11 && r <= 64) {
-      return { coord, zone: r === 64 ? 'Acceso / Salida principal del teatro (AE64)' : 'Pasillo lateral derecho (AE11:AE64)' };
+      return { coord, zone: r === 64 ? 'Acceso / Salida principal del teatro (AE64)' : 'Pasillo lateral derecho de platea (AE11:AE64)' };
     }
     if (r >= 11 && r <= 33) {
       if (c >= 3 && c <= 10) return { coord, zone: 'Platea sector izquierdo · Butacas (C:J)' };
@@ -164,6 +171,7 @@ window.TheaterApp = window.TheaterApp || {};
     ROW_META,
     INITIAL_STUDENTS,
     STAGE_ORDER_NAMES,
+    DESCENT_ORDER_NAMES,
     colToLetter,
     letterToCol,
     describeCell

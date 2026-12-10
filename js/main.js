@@ -40,7 +40,6 @@
   let hoverCell = null;
   let hoverActor = null;
 
-  // Referencias DOM
   const canvas = document.getElementById('theaterCanvas');
   const ctx = canvas.getContext('2d');
   const btnPlayPause = document.getElementById('btnPlayPause');
@@ -67,16 +66,16 @@
 
   function getPhaseTitle(step) {
     const m = SIM.milestones;
-    if (step < m.stage1End) return 'Etapa 1 · Entrada secuencial por fila';
+    if (step < m.stage1End) return 'Etapa 1 · Entrada con Profe en AE10';
     if (step < m.stage2End) return 'Etapa 2 · Sentarse en bloque derecho';
     if (step < m.stage3End) return 'Etapa 3 · Subida escalera derecha AO10→AO5';
     if (step < m.stage4End) return 'Etapa 4 · Bajada escalera derecha AO5→AO10';
-    return 'Etapa 5 · Salida secuencial por fila hacia AE64';
+    return 'Etapa 5 · Salida ordenada sin solapamiento por AE64';
   }
 
   function applyCameraPreset(preset, immediate) {
     if (preset === 'stage') {
-      camera.targetZoom = 2.45;
+      camera.targetZoom = 2.35;
       camera.targetPanX = 0;
       camera.targetPanY = 175;
     } else {
@@ -159,7 +158,6 @@
     requestAnimationFrame(tick);
   }
 
-  // Eventos de UI
   btnPlayPause.addEventListener('click', () => {
     isPlaying = !isPlaying;
     btnPlayPause.textContent = isPlaying ? 'Pausar' : 'Reproducir';
@@ -196,7 +194,6 @@
     });
   });
 
-  // Eventos de Canvas (Pan, Zoom e Inspección)
   canvas.addEventListener('pointerdown', (e) => {
     camera.dragging = true;
     camera.dragStartX = e.clientX;
@@ -264,7 +261,6 @@
     camera.targetZoom = Math.min(4.0, Math.max(0.85, camera.targetZoom * factor));
   }, { passive: false });
 
-  // Inicialización
   loadState();
   syncControlsFromState();
   applyCameraPreset(state.cameraPreset, true);
