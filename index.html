@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5">
   <title>Simulación Coreográfica de Teatro — Sala Real y Foso Central</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -28,9 +28,13 @@
         <div class="viewport-inner">
           <canvas id="theaterCanvas" tabindex="0" role="application" aria-label="Plano interactivo del teatro con escenario, pozo central amplio, escaleras laterales C y AO, y desplazamiento de 29 alumnos y profesor"></canvas>
         </div>
+        <div class="zoom-fab-group" aria-label="Controles de acercamiento">
+          <button type="button" class="zoom-fab" id="btnZoomIn" aria-label="Acercar">+</button>
+          <button type="button" class="zoom-fab" id="btnZoomOut" aria-label="Alejar">−</button>
+        </div>
         <div class="hud-overlay" id="hudOverlay">
           <span class="hud-badge" id="hudCoord">AE34</span>
-          <span class="lumi-body-s hud-text" id="hudInfo">Pase el cursor sobre una celda o ficha para inspeccionar</span>
+          <span class="lumi-body-s hud-text" id="hudInfo">Toque o pellizque para acercar y ver nombres</span>
         </div>
       </div>
 

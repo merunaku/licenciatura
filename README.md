@@ -13,7 +13,7 @@ Visualización interactiva en HTML5 Canvas de una coreografía de 29 alumnos (di
 │   ├── data.js         # Nómina de alumnos, coordenadas de escenario/butacas y mapa de celdas
 │   ├── choreography.js # Rutas Manhattan, cálculo de tiempos e interpolación de las 5 etapas
 │   ├── renderer.js     # Dibujo en Canvas 2D (escenario, pozo central D7:AN9, escaleras C/AO y fichas)
-│   └── main.js         # Controlador principal, cámara (pan/zoom), eventos y bucle de animación
+│   └── main.js         # Controlador principal, cámara (pan/zoom táctil y ratón), eventos y bucle de animación
 └── README.md
 ```
 

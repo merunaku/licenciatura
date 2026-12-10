@@ -107,11 +107,7 @@ window.TheaterApp = window.TheaterApp || {};
     'RUBIO', 'SAYER', 'VELÁZQUEZ', 'VÉLIZ', 'URRA', 'RIFFO'
   ];
 
-  // Orden de bajada del escenario:
-  // Onda 1 (fila superior N2..AC2): ADASME .. FUENTES (pasan por columna N hasta fila 5)
-  // Onda 2 (fila media O4..AB4, en el orden exacto en que están en el escenario de izquierda a derecha O4 -> AB4):
-  // GALLARDO (O4), GONZALEZ (P4), LIZAMA (Q4), MARTINEZ (R4), MIRANDA (S4), MOYA (T4), PINTO (U4), PONCE (V4),
-  // RUBIO (W4), SAYER (X4), VELÁZQUEZ (Y4), VÉLIZ (Z4), URRA (AA4), RIFFO (AB4)
+  // Orden de bajada del escenario
   const DESCENT_ORDER_NAMES = [
     'ADASME', 'AEDO', 'ALDEA', 'ARCE', 'BALANTA', 'BARRERA', 'BRAVO',
     'CARRIZO', 'CERNA', 'CIFUENTES', 'CORTÉS', 'CORTES', 'ESTRADA', 'FERNANDEZ', 'FUENTES',

@@ -2,7 +2,8 @@
  * renderer.js
  * Renderizado en HTML5 Canvas 2D: transformación de coordenadas mundo/pantalla,
  * arquitectura de sala (escenario C2:AO5, pozo central amplio D7:AN9,
- * escaleras laterales en columnas C y AO, platea) y fichas.
+ * escaleras laterales en columnas C y AO, platea) y fichas con etiquetas
+ * adaptativas para pantallas táctiles y móviles.
  */
 window.TheaterApp = window.TheaterApp || {};
 
@@ -23,7 +24,7 @@ window.TheaterApp = window.TheaterApp || {};
     const gridH = totalRows * cellH;
     const originX = (w - gridW) / 2 + camera.panX;
     const originY = (h - gridH) / 2 + camera.panY;
-    return { cellW, cellH, originX, originY, totalCols, totalRows };
+    return { cellW, cellH, originX, originY, totalCols, totalRows, baseCellW, baseCellH };
   }
 
   function cellToScreen(c, r, m) {
@@ -112,7 +113,7 @@ window.TheaterApp = window.TheaterApp || {};
     ctx.fillRect(pU6.x, pU6.y, m.cellW, m.cellH);
     ctx.strokeRect(pU6.x, pU6.y, m.cellW, m.cellH);
 
-    // 4. Pozo central de orquesta (todo lo central entre escaleras C y AO: D7:AN9)
+    // 4. Pozo central de orquesta (D7:AN9)
     const pPit = cellToScreen(COLS.D, 7, m);
     const pitW = (COLS.AN - COLS.D + 1) * m.cellW;
     const pitH = 3 * m.cellH;
@@ -178,7 +179,7 @@ window.TheaterApp = window.TheaterApp || {};
     }
     ctx.stroke();
 
-    // 7. Celda bajo el puntero
+    // 7. Celda seleccionada o bajo el puntero
     if (hoverCell) {
       const ph = cellToScreen(hoverCell.c, hoverCell.r, m);
       ctx.strokeStyle = isDark ? '#9dd2ff' : '#2563eb';
@@ -208,8 +209,8 @@ window.TheaterApp = window.TheaterApp || {};
 
       ctx.save();
       if (isHovered) {
-        ctx.shadowColor = 'rgba(0,0,0,0.35)';
-        ctx.shadowBlur = 6;
+        ctx.shadowColor = 'rgba(0,0,0,0.45)';
+        ctx.shadowBlur = 8;
       }
       ctx.fillStyle = actor.fill;
       ctx.beginPath();
@@ -217,16 +218,21 @@ window.TheaterApp = window.TheaterApp || {};
       ctx.fill();
 
       ctx.strokeStyle = isHovered ? '#ffffff' : 'rgba(255,255,255,0.45)';
-      ctx.lineWidth = isHovered ? 1.5 : 0.7;
+      ctx.lineWidth = isHovered ? 1.8 : 0.7;
       ctx.stroke();
 
-      if (m.cellW >= 15) {
+      // Mostrar nombres desde zoom moderado en pantallas móviles y escritorio
+      if (m.cellW >= 10) {
         ctx.fillStyle = actor.text;
-        const fontSize = Math.max(6.5, Math.min(10, m.cellW * 0.24));
+        const fontSize = Math.max(6.2, Math.min(10.5, m.cellW * 0.27));
         ctx.font = `bold ${fontSize}px 'Google Sans Code', monospace`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        const shortName = actor.isProfe ? 'PROFE' : actor.name.slice(0, m.cellW >= 28 ? 9 : 4);
+        let maxChars = 3;
+        if (m.cellW >= 24) maxChars = 9;
+        else if (m.cellW >= 16) maxChars = 5;
+        else if (m.cellW >= 12) maxChars = 4;
+        const shortName = actor.isProfe ? (m.cellW >= 14 ? 'PROFE' : 'PROF') : actor.name.slice(0, maxChars);
         ctx.fillText(shortName, cx, cy);
       }
       ctx.restore();
@@ -260,6 +266,7 @@ window.TheaterApp = window.TheaterApp || {};
   }
 
   ns.RENDER = {
+    getGridMetrics,
     screenToCell,
     renderFrame
   };
