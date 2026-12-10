@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Simulación Coreográfica de Teatro — Sala Real y Foso Central</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@300..700&family=Google+Sans+Code:ital,wght@0,400..700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="widget-container">
+    <div class="theater-shell">
+      <div class="header-row">
+        <div class="title-block">
+          <h2 class="lumi-headline-m">Coreografía de Teatro y Foso Central</h2>
+          <p class="lumi-body-s">Cuadrícula B–AO × 1–64 · Escaleras laterales K y AE · 29 alumnos y Profe</p>
+        </div>
+        <div class="status-pill" aria-live="polite">
+          <span class="status-dot" id="statusDot"></span>
+          <span class="lumi-body-s-emphasized" id="phaseBadge">Etapa 1 · Entrada</span>
+        </div>
+      </div>
+
+      <div class="viewport-card" id="viewport-zone">
+        <div class="viewport-inner">
+          <canvas id="theaterCanvas" tabindex="0" role="application" aria-label="Plano interactivo del teatro con escenario, foso central, escaleras laterales K y AE, y desplazamiento de 29 alumnos y profesor"></canvas>
+        </div>
+        <div class="hud-overlay" id="hudOverlay">
+          <span class="hud-badge" id="hudCoord">AE34</span>
+          <span class="lumi-body-s hud-text" id="hudInfo">Pase el cursor sobre una celda o ficha para inspeccionar</span>
+        </div>
+      </div>
+
+      <div class="legend-strip" aria-hidden="true">
+        <span class="legend-tag"><span class="legend-swatch swatch-profe"></span><span class="lumi-body-s">Profe</span></span>
+        <span class="legend-tag"><span class="legend-swatch swatch-f1"></span><span class="lumi-body-s">Fila 1 (7)</span></span>
+        <span class="legend-tag"><span class="legend-swatch swatch-f2"></span><span class="lumi-body-s">Fila 2 (8)</span></span>
+        <span class="legend-tag"><span class="legend-swatch swatch-f3"></span><span class="lumi-body-s">Fila 3 (8)</span></span>
+        <span class="legend-tag"><span class="legend-swatch swatch-f4"></span><span class="lumi-body-s">Fila 4 (6)</span></span>
+      </div>
+
+      <div class="control-deck">
+        <div class="controls-top">
+          <div class="btn-cluster">
+            <button type="button" class="lumi-btn lumi-btn--accent lumi-btn--small" id="btnPlayPause" aria-pressed="true">Pausar</button>
+            <button type="button" class="lumi-btn lumi-btn--bright lumi-btn--small" id="btnReset">Reiniciar</button>
+          </div>
+          <div class="lumi-segmented-group" role="tablist" aria-label="Encuadre de cámara">
+            <button type="button" class="lumi-segmented-btn is-active" role="tab" id="camFull" aria-selected="true" tabindex="0">Plano completo</button>
+            <button type="button" class="lumi-segmented-btn" role="tab" id="camStage" aria-selected="false" tabindex="-1">Zoom escenario</button>
+          </div>
+        </div>
+
+        <div class="stage-select-wrap">
+          <label class="lumi-label-s" for="stageSelect">Secuencia coreográfica</label>
+          <select id="stageSelect" class="stage-select">
+            <option value="all" selected>Todas las etapas (Ciclo completo 1 → 5)</option>
+            <option value="1">Etapa 1: Entrada desde AE34 con Profe esperando en AE10</option>
+            <option value="2">Etapa 2: Profe pasa a AG10 y las 4 filas se sientan</option>
+            <option value="3">Etapa 3: Subida de a uno por escalera derecha AE10→AE5 junto a Profe</option>
+            <option value="4">Etapa 4: Bajada por escalera izquierda K5→K10 rodeando pozo y asiento simultáneo</option>
+            <option value="5">Etapa 5: Profe espera en AE10 y salida encadenada de las 4 filas por AE64</option>
+          </select>
+        </div>
+
+        <div class="speed-row">
+          <label class="lumi-body-s" for="speedSlider">Velocidad</label>
+          <div class="speed-slider-box">
+            <input type="range" id="speedSlider" class="lumi-slider" min="0.4" max="3.0" step="0.2" value="1.2" style="--progress: 30.77%;" aria-label="Velocidad de simulación">
+            <div class="lumi-slider-value" id="speedVal">1.2×</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts modulares en orden de dependencia -->
+  <script src="js/data.js"></script>
+  <script src="js/choreography.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
