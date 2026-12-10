@@ -1,7 +1,7 @@
 /**
  * renderer.js
- * Renderizado en HTML5 Canvas 2D: transformación de coordenadas mundo/pantalla,
- * arquitectura de sala (escenario, pozo central, escaleras K/AE, platea) y fichas.
+ * Renderizado en HTML5 Canvas 2D: escenario C2:AO5, pozo de orquesta central D7:AN9,
+ * escaleras laterales en columnas C (C5:C10) y AO (AO5:AO10), platea y fichas.
  */
 window.TheaterApp = window.TheaterApp || {};
 
@@ -61,7 +61,8 @@ window.TheaterApp = window.TheaterApp || {};
     const stageStroke = isDark ? '#b48a3e' : '#d4a74a';
     const pitFill = isDark ? '#1c1926' : '#e4e0ec';
     const pitStroke = isDark ? '#7c6fa0' : '#8b7fb0';
-    const stairFill = isDark ? '#322b22' : '#f3e5c8';
+    const stairActiveFill = isDark ? '#3a3022' : '#f5e1b8';
+    const stairInactiveFill = isDark ? '#262422' : '#ebe4d6';
     const aisleFill = isDark ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.028)';
     const seatFill = isDark ? '#262930' : '#e7e4df';
     const seatReservedFill = isDark ? '#233044' : '#dbeafe';
@@ -87,33 +88,33 @@ window.TheaterApp = window.TheaterApp || {};
       }
     }
 
-    // 2. Pasillos principales
-    const pAisle10 = cellToScreen(COLS.K, 10, m);
+    // 2. Pasillos principales (transversal C10:AO10 y verticales K y AE)
+    const pAisle10 = cellToScreen(COLS.C, 10, m);
     ctx.fillStyle = aisleFill;
-    ctx.fillRect(pAisle10.x, pAisle10.y, (COLS.AE - COLS.K + 1) * m.cellW, m.cellH);
+    ctx.fillRect(pAisle10.x, pAisle10.y, (COLS.AO - COLS.C + 1) * m.cellW, m.cellH);
 
-    const pAisleK = cellToScreen(COLS.K, 10, m);
-    ctx.fillRect(pAisleK.x, pAisleK.y, m.cellW, (63 - 10 + 1) * m.cellH);
+    const pAisleK = cellToScreen(COLS.K, 11, m);
+    ctx.fillRect(pAisleK.x, pAisleK.y, m.cellW, (63 - 11 + 1) * m.cellH);
 
-    const pAisleAE = cellToScreen(COLS.AE, 10, m);
-    ctx.fillRect(pAisleAE.x, pAisleAE.y, m.cellW, (64 - 10 + 1) * m.cellH);
+    const pAisleAE = cellToScreen(COLS.AE, 11, m);
+    ctx.fillRect(pAisleAE.x, pAisleAE.y, m.cellW, (64 - 11 + 1) * m.cellH);
 
-    // 3. Escenario K2:AE5 + puesto U6
-    const pStage = cellToScreen(COLS.K, 2, m);
+    // 3. Escenario completo de extremo a extremo (C2:AO5) + puesto U6
+    const pStage = cellToScreen(COLS.C, 2, m);
     ctx.fillStyle = stageFill;
-    ctx.fillRect(pStage.x, pStage.y, (COLS.AE - COLS.K + 1) * m.cellW, 4 * m.cellH);
+    ctx.fillRect(pStage.x, pStage.y, (COLS.AO - COLS.C + 1) * m.cellW, 4 * m.cellH);
     ctx.strokeStyle = stageStroke;
     ctx.lineWidth = 1.2;
-    ctx.strokeRect(pStage.x, pStage.y, (COLS.AE - COLS.K + 1) * m.cellW, 4 * m.cellH);
+    ctx.strokeRect(pStage.x, pStage.y, (COLS.AO - COLS.C + 1) * m.cellW, 4 * m.cellH);
 
     const pU6 = cellToScreen(COLS.U, 6, m);
     ctx.fillStyle = stageFill;
     ctx.fillRect(pU6.x, pU6.y, m.cellW, m.cellH);
     ctx.strokeRect(pU6.x, pU6.y, m.cellW, m.cellH);
 
-    // 4. Pozo de orquesta N7:AC9
-    const pPit = cellToScreen(COLS.N, 7, m);
-    const pitW = (COLS.AC - COLS.N + 1) * m.cellW;
+    // 4. Pozo de orquesta central completo entre escaleras C y AO (D7:AN9)
+    const pPit = cellToScreen(COLS.D, 7, m);
+    const pitW = (COLS.AN - COLS.D + 1) * m.cellW;
     const pitH = 3 * m.cellH;
     ctx.fillStyle = pitFill;
     ctx.fillRect(pPit.x, pPit.y, pitW, pitH);
@@ -140,16 +141,17 @@ window.TheaterApp = window.TheaterApp || {};
     ctx.font = `bold ${Math.max(8, Math.min(13, m.cellH * 1.35))}px 'Google Sans Code', monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('POZO DE ORQUESTA (N7:AC9)', pPit.x + pitW / 2, pPit.y + pitH / 2);
+    ctx.fillText('POZO DE ORQUESTA CENTRAL (D7:AN9)', pPit.x + pitW / 2, pPit.y + pitH / 2);
 
-    // 5. Escaleras laterales K5:K10 y AE5:AE10
-    [COLS.K, COLS.AE].forEach((stairCol) => {
+    // 5. Escaleras laterales en columnas C (C5:C10) y AO (AO5:AO10)
+    [COLS.C, COLS.AO].forEach((stairCol) => {
+      const isRightStair = stairCol === COLS.AO;
       for (let r = 5; r <= 10; r++) {
         const ps = cellToScreen(stairCol, r, m);
-        ctx.fillStyle = stairFill;
+        ctx.fillStyle = isRightStair ? stairActiveFill : stairInactiveFill;
         ctx.fillRect(ps.x, ps.y, m.cellW, m.cellH);
-        ctx.strokeStyle = stageStroke;
-        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = isRightStair ? stageStroke : 'rgba(140,130,115,0.55)';
+        ctx.lineWidth = isRightStair ? 1.0 : 0.75;
         ctx.strokeRect(ps.x, ps.y, m.cellW, m.cellH);
 
         ctx.beginPath();
@@ -243,7 +245,7 @@ window.TheaterApp = window.TheaterApp || {};
     ctx.textBaseline = 'middle';
 
     for (let c = COL_MIN; c <= COL_MAX; c++) {
-      if (m.cellW < 10 && c % 2 !== 0 && c !== COLS.K && c !== COLS.U && c !== COLS.AE) continue;
+      if (m.cellW < 10 && c % 2 !== 0 && c !== COLS.C && c !== COLS.U && c !== COLS.AE && c !== COLS.AO) continue;
       const x = m.originX + (c - COL_MIN + 1.5) * m.cellW;
       ctx.fillText(colToLetter(c), x, m.originY + m.cellH / 2);
     }

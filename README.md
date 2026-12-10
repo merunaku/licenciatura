@@ -1,25 +1,13 @@
-# Simulación Coreográfica de Teatro — Sala Real y Foso Central
+# Simulación Coreográfica de Teatro — Escaleras C y AO · Pozo Central
 
-Visualización interactiva en HTML5 Canvas de una coreografía de 29 alumnos (distribuidos en 4 filas) y un docente (`PROFE`) sobre una cuadrícula de sala (`B–AO × 1–64`) con escenario elevado, pozo de orquesta central infranqueable y escaleras laterales (`K5:K10` y `AE5:AE10`).
+Visualización interactiva en HTML5 Canvas de una coreografía de 29 alumnos (4 filas) y un docente (`PROFE`) sobre una cuadrícula de sala (`B–AO × 1–64`).
 
-## Estructura del proyecto
+## Configuración espacial y coreográfica (v2)
 
-```text
-├── index.html          # Estructura semántica, controles UI y carga ordenada de módulos
-├── css/
-│   ├── theme.css       # Tokens de color (claro/oscuro), tipografía y estilos base de controles
-│   └── styles.css      # Layout de la sala, viewport del canvas, HUD y leyenda
-├── js/
-│   ├── data.js         # Nómina de alumnos, coordenadas de escenario/butacas y mapa de celdas
-│   ├── choreography.js # Rutas Manhattan, cálculo de tiempos e interpolación de las 5 etapas
-│   ├── renderer.js     # Dibujo en Canvas 2D (escenario, pozo, escaleras, rejilla y fichas)
-│   └── main.js         # Controlador principal, cámara (pan/zoom), eventos y bucle de animación
-└── README.md
-```
-
-## Publicación en GitHub Pages
-
-1. Sube todos los archivos de esta carpeta a la raíz de tu repositorio en GitHub.
-2. Ve a **Settings → Pages** en tu repositorio.
-3. En **Branch**, selecciona `main` (y carpeta `/root`) y haz clic en **Save**.
-4. Tu aplicación quedará publicada sin dependencias externas ni pasos de compilación (*build*).
+- **Escenario completo:** `C2:AO5` (con puesto central del docente en `U6`).
+- **Escaleras laterales:** Ubicadas en las columnas extremas **`C` (`C5:C10`)** y **`AO` (`AO5:AO10`)**.
+- **Pozo de orquesta central:** Todo el espacio central entre ambas escaleras (**`D7:AN9`**) está configurado como pozo infranqueable.
+- **Uso exclusivo de escalera derecha (`AO`):** Tanto la subida al escenario (`AO10→AO5`) como la bajada (`AO5→AO10`) se realizan únicamente por la escalera de la columna `AO`.
+- **Sincronización sin solapamientos:**
+  - En entrada (`Etapa 1`), subida (`Etapa 3`), bajada del escenario (`Etapa 4`) y salida del teatro (`Etapa 5`), **cada fila espera a que la fila anterior complete su recorrido** antes de iniciar su desplazamiento.
+  - Dentro de cada fila se aplica un escalonamiento de distancia de seguridad para evitar que dos fichas ocupen la misma celda en escaleras o pasillos.
