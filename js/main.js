@@ -1,8 +1,9 @@
 /**
  * main.js
  * Controlador principal: estado de la simulación, persistencia en localStorage,
- * bucle requestAnimationFrame y soporte táctil completo (pinch-to-zoom con dos dedos,
- * arrastre con un dedo, doble toque para acercar/alejar, botones +/- y toque en alumno).
+ * bucle requestAnimationFrame y soporte táctil nativo (Touch Events + Pointer Events)
+ * para Android e iOS Safari: pellizco con dos dedos, arrastre con un dedo, doble toque
+ * y botones flotantes + / -.
  */
 (function (ns) {
   'use strict';
@@ -11,10 +12,10 @@
   const { createChoreography } = ns.CHOREO;
   const { screenToCell, renderFrame } = ns.RENDER;
 
-  const STORAGE_KEY = 'teatro_coreografia_state_v6';
+  const STORAGE_KEY = 'teatro_coreografia_state_v7';
   const SIM = createChoreography();
   const MIN_ZOOM = 0.85;
-  const MAX_ZOOM = 6.0;
+  const MAX_ZOOM = 6.5;
 
   const state = {
     stageFilter: 'all',
@@ -45,6 +46,7 @@
 
   // Referencias DOM
   const canvas = document.getElementById('theaterCanvas');
+  const viewportZone = document.getElementById('viewport-zone');
   const ctx = canvas.getContext('2d');
   const btnPlayPause = document.getElementById('btnPlayPause');
   const btnReset = document.getElementById('btnReset');
@@ -64,9 +66,6 @@
     return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
   }
 
-  /**
-   * Acerca o aleja manteniendo fijo el punto de pantalla (focalX, focalY)
-   */
   function zoomAtPoint(newZoom, focalX, focalY, immediate) {
     const w = canvas.clientWidth || 360;
     const h = canvas.clientHeight || 460;
@@ -194,7 +193,7 @@
     let foundActor = null;
     let bestDist = Infinity;
     const evalList = canvas._lastEvaluated || [];
-    const hitRadius = Math.max(14, Math.max(m.cellW, m.cellH) * 0.85);
+    const hitRadius = Math.max(16, Math.max(m.cellW, m.cellH) * 0.95);
 
     for (let i = evalList.length - 1; i >= 0; i--) {
       const it = evalList[i];
@@ -233,9 +232,9 @@
     const dt = Math.min(0.05, (now - lastTimestamp) / 1000);
     lastTimestamp = now;
 
-    camera.zoom += (camera.targetZoom - camera.zoom) * Math.min(1, dt * 14);
-    camera.panX += (camera.targetPanX - camera.panX) * Math.min(1, dt * 14);
-    camera.panY += (camera.targetPanY - camera.panY) * Math.min(1, dt * 14);
+    camera.zoom += (camera.targetZoom - camera.zoom) * Math.min(1, dt * 16);
+    camera.panX += (camera.targetPanX - camera.panX) * Math.min(1, dt * 16);
+    camera.panY += (camera.targetPanY - camera.panY) * Math.min(1, dt * 16);
 
     if (isPlaying) {
       const [rStart, rEnd] = getStageRange(state.stageFilter);
@@ -264,20 +263,22 @@
 
   btnReset.addEventListener('click', resetToStageStart);
 
+  function handleZoomButton(e, factor) {
+    e.preventDefault();
+    e.stopPropagation();
+    const w = canvas.clientWidth || 360;
+    const h = canvas.clientHeight || 460;
+    zoomAtPoint(camera.targetZoom * factor, w / 2, h / 2, false);
+  }
+
   if (btnZoomIn) {
-    btnZoomIn.addEventListener('click', () => {
-      const w = canvas.clientWidth || 360;
-      const h = canvas.clientHeight || 460;
-      zoomAtPoint(camera.targetZoom * 1.4, w / 2, h / 2, false);
-    });
+    btnZoomIn.addEventListener('click', (e) => handleZoomButton(e, 1.45));
+    btnZoomIn.addEventListener('touchend', (e) => handleZoomButton(e, 1.45), { passive: false });
   }
 
   if (btnZoomOut) {
-    btnZoomOut.addEventListener('click', () => {
-      const w = canvas.clientWidth || 360;
-      const h = canvas.clientHeight || 460;
-      zoomAtPoint(camera.targetZoom / 1.4, w / 2, h / 2, false);
-    });
+    btnZoomOut.addEventListener('click', (e) => handleZoomButton(e, 1 / 1.45));
+    btnZoomOut.addEventListener('touchend', (e) => handleZoomButton(e, 1 / 1.45), { passive: false });
   }
 
   stageSelect.addEventListener('change', (e) => {
@@ -307,81 +308,158 @@
     });
   });
 
-  // --- Soporte Multi-Touch (Android / iOS) + Ratón ---
-  const activePointers = new Map();
-  let pinchState = null;
-  let pointerDownPos = null;
-  let pointerMoved = false;
+  // =========================================================================
+  // 1. TOUCH EVENTS NATIVOS (Android / iOS Safari - máxima compatibilidad)
+  // =========================================================================
+  let touchMode = 'none'; // 'none' | 'pan' | 'pinch'
+  let touchStartPos = { x: 0, y: 0 };
+  let touchMoved = false;
   let lastTapTime = 0;
+  let pinchInitDist = 0;
+  let pinchInitZoom = 1;
+  let pinchLastMid = { x: 0, y: 0 };
 
-  function getTwoPointers() {
-    const pts = Array.from(activePointers.values());
-    return pts.length >= 2 ? [pts[0], pts[1]] : null;
+  function getTouchDistAndMid(t1, t2, rect) {
+    const dx = t2.clientX - t1.clientX;
+    const dy = t2.clientY - t1.clientY;
+    const dist = Math.max(10, Math.hypot(dx, dy));
+    const midX = ((t1.clientX + t2.clientX) * 0.5) - rect.left;
+    const midY = ((t1.clientY + t2.clientY) * 0.5) - rect.top;
+    return { dist, midX, midY };
   }
 
-  canvas.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    try {
-      canvas.setPointerCapture(e.pointerId);
-    } catch (_) {}
+  const touchTarget = viewportZone || canvas;
 
-    if (activePointers.size === 1) {
-      camera.dragging = true;
-      camera.dragStartX = e.clientX;
-      camera.dragStartY = e.clientY;
+  touchTarget.addEventListener('touchstart', (e) => {
+    // Si tocó un botón de zoom (+ o -), no interceptar
+    if (e.target && e.target.closest && e.target.closest('.zoom-fab')) return;
+    if (e.cancelable) e.preventDefault();
+
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      touchMode = 'pan';
+      touchMoved = false;
+      touchStartPos = { x: t.clientX, y: t.clientY };
+      camera.dragStartX = t.clientX;
+      camera.dragStartY = t.clientY;
       camera.dragOriginPanX = camera.targetPanX;
       camera.dragOriginPanY = camera.targetPanY;
-      pointerDownPos = { x: e.clientX, y: e.clientY };
-      pointerMoved = false;
-      pinchState = null;
-    } else if (activePointers.size === 2) {
-      camera.dragging = false;
-      pointerMoved = true;
-      const [p1, p2] = getTwoPointers();
-      const rect = canvas.getBoundingClientRect();
-      const midX = ((p1.x + p2.x) / 2) - rect.left;
-      const midY = ((p1.y + p2.y) / 2) - rect.top;
-      pinchState = {
-        initialDist: Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y)),
-        initialZoom: camera.targetZoom,
-        lastMidX: midX,
-        lastMidY: midY
-      };
+    } else if (e.touches.length >= 2) {
+      touchMode = 'pinch';
+      touchMoved = true;
+      const { dist, midX, midY } = getTouchDistAndMid(e.touches[0], e.touches[1], rect);
+      pinchInitDist = dist;
+      pinchInitZoom = camera.targetZoom;
+      pinchLastMid = { x: midX, y: midY };
     }
   }, { passive: false });
 
-  canvas.addEventListener('pointermove', (e) => {
-    if (activePointers.has(e.pointerId)) {
-      activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  touchTarget.addEventListener('touchmove', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.zoom-fab')) return;
+    if (e.cancelable) e.preventDefault();
+
+    const rect = canvas.getBoundingClientRect();
+    if (e.touches.length >= 2) {
+      const { dist, midX, midY } = getTouchDistAndMid(e.touches[0], e.touches[1], rect);
+      if (touchMode !== 'pinch') {
+        touchMode = 'pinch';
+        pinchInitDist = dist;
+        pinchInitZoom = camera.targetZoom;
+        pinchLastMid = { x: midX, y: midY };
+        return;
+      }
+      camera.targetPanX += (midX - pinchLastMid.x);
+      camera.targetPanY += (midY - pinchLastMid.y);
+      pinchLastMid = { x: midX, y: midY };
+
+      const desiredZoom = pinchInitZoom * (dist / pinchInitDist);
+      zoomAtPoint(desiredZoom, midX, midY, true);
+    } else if (e.touches.length === 1 && touchMode === 'pan') {
+      const t = e.touches[0];
+      const dx = t.clientX - camera.dragStartX;
+      const dy = t.clientY - camera.dragStartY;
+      if (Math.hypot(t.clientX - touchStartPos.x, t.clientY - touchStartPos.y) > 6) {
+        touchMoved = true;
+      }
+      camera.targetPanX = camera.dragOriginPanX + dx;
+      camera.targetPanY = camera.dragOriginPanY + dy;
+      camera.panX = camera.targetPanX;
+      camera.panY = camera.targetPanY;
     }
+  }, { passive: false });
 
-    // Gesto de pellizco (pinch-to-zoom con dos dedos en Android/iOS)
-    if (activePointers.size >= 2 && pinchState) {
-      e.preventDefault();
-      const [p1, p2] = getTwoPointers();
-      const rect = canvas.getBoundingClientRect();
-      const curDist = Math.max(10, Math.hypot(p2.x - p1.x, p2.y - p1.y));
-      const curMidX = ((p1.x + p2.x) / 2) - rect.left;
-      const curMidY = ((p1.y + p2.y) / 2) - rect.top;
+  touchTarget.addEventListener('touchend', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.zoom-fab')) return;
+    if (e.cancelable) e.preventDefault();
 
-      camera.targetPanX += (curMidX - pinchState.lastMidX);
-      camera.targetPanY += (curMidY - pinchState.lastMidY);
-      pinchState.lastMidX = curMidX;
-      pinchState.lastMidY = curMidY;
-
-      const desiredZoom = pinchState.initialZoom * (curDist / pinchState.initialDist);
-      zoomAtPoint(desiredZoom, curMidX, curMidY, true);
+    if (e.touches.length === 1) {
+      // Queda un dedo apoyado tras soltar el pellizco: continuar paneando sin salto
+      const t = e.touches[0];
+      touchMode = 'pan';
+      camera.dragStartX = t.clientX;
+      camera.dragStartY = t.clientY;
+      camera.dragOriginPanX = camera.targetPanX;
+      camera.dragOriginPanY = camera.targetPanY;
       return;
     }
 
-    // Arrastre con un dedo o ratón
-    if (camera.dragging && activePointers.size === 1) {
-      e.preventDefault();
+    if (e.touches.length === 0) {
+      const wasTap = !touchMoved && touchMode === 'pan';
+      touchMode = 'none';
+
+      if (wasTap && e.changedTouches && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        const rect = canvas.getBoundingClientRect();
+        const sx = t.clientX - rect.left;
+        const sy = t.clientY - rect.top;
+        const now = Date.now();
+
+        if (now - lastTapTime < 300) {
+          const targetZ = camera.targetZoom < 2.0 ? 3.2 : 1.0;
+          if (targetZ === 1.0) {
+            camera.targetZoom = 1.0;
+            camera.targetPanX = 0;
+            camera.targetPanY = 0;
+          } else {
+            zoomAtPoint(targetZ, sx, sy, false);
+          }
+          lastTapTime = 0;
+        } else {
+          lastTapTime = now;
+          inspectScreenPoint(sx, sy);
+        }
+      }
+    }
+  }, { passive: false });
+
+  touchTarget.addEventListener('touchcancel', () => {
+    touchMode = 'none';
+  });
+
+  // =========================================================================
+  // 2. RATÓN EN ESCRITORIO (Arrastre, hover y rueda)
+  // =========================================================================
+  let mouseDragging = false;
+  let mouseMoved = false;
+  let mouseDownPos = { x: 0, y: 0 };
+
+  canvas.addEventListener('mousedown', (e) => {
+    mouseDragging = true;
+    mouseMoved = false;
+    mouseDownPos = { x: e.clientX, y: e.clientY };
+    camera.dragStartX = e.clientX;
+    camera.dragStartY = e.clientY;
+    camera.dragOriginPanX = camera.targetPanX;
+    camera.dragOriginPanY = camera.targetPanY;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (mouseDragging) {
       const dx = e.clientX - camera.dragStartX;
       const dy = e.clientY - camera.dragStartY;
-      if (pointerDownPos && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) {
-        pointerMoved = true;
+      if (Math.hypot(e.clientX - mouseDownPos.x, e.clientY - mouseDownPos.y) > 4) {
+        mouseMoved = true;
       }
       camera.targetPanX = camera.dragOriginPanX + dx;
       camera.targetPanY = camera.dragOriginPanY + dy;
@@ -389,63 +467,19 @@
       camera.panY = camera.targetPanY;
       return;
     }
-
-    // Hover con ratón en escritorio
-    if (e.pointerType === 'mouse' && activePointers.size === 0) {
+    if (e.target === canvas) {
       const rect = canvas.getBoundingClientRect();
       inspectScreenPoint(e.clientX - rect.left, e.clientY - rect.top);
     }
-  }, { passive: false });
+  });
 
-  function handlePointerEnd(e) {
-    const wasSingleTap = !pointerMoved && activePointers.size === 1;
-    activePointers.delete(e.pointerId);
-    try {
-      if (canvas.hasPointerCapture(e.pointerId)) {
-        canvas.releasePointerCapture(e.pointerId);
-      }
-    } catch (_) {}
-
-    if (activePointers.size < 2) {
-      pinchState = null;
-    }
-    if (activePointers.size === 1) {
-      const remaining = Array.from(activePointers.values())[0];
-      camera.dragging = true;
-      camera.dragStartX = remaining.x;
-      camera.dragStartY = remaining.y;
-      camera.dragOriginPanX = camera.targetPanX;
-      camera.dragOriginPanY = camera.targetPanY;
-    } else if (activePointers.size === 0) {
-      camera.dragging = false;
-    }
-
-    if (wasSingleTap) {
+  window.addEventListener('mouseup', (e) => {
+    if (mouseDragging && !mouseMoved && e.target === canvas) {
       const rect = canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-      const now = Date.now();
-
-      if (now - lastTapTime < 280) {
-        // Doble toque en móvil: alternar entre zoom legible (3.2x) y plano completo (1.0x)
-        const targetZ = camera.targetZoom < 2.0 ? 3.2 : 1.0;
-        if (targetZ === 1.0) {
-          camera.targetZoom = 1.0;
-          camera.targetPanX = 0;
-          camera.targetPanY = 0;
-        } else {
-          zoomAtPoint(targetZ, sx, sy, false);
-        }
-        lastTapTime = 0;
-      } else {
-        lastTapTime = now;
-        inspectScreenPoint(sx, sy);
-      }
+      inspectScreenPoint(e.clientX - rect.left, e.clientY - rect.top);
     }
-  }
-
-  canvas.addEventListener('pointerup', handlePointerEnd);
-  canvas.addEventListener('pointercancel', handlePointerEnd);
+    mouseDragging = false;
+  });
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();

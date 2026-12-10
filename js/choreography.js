@@ -152,25 +152,31 @@ window.TheaterApp = window.TheaterApp || {};
 
     orderedStudents.forEach((st) => {
       const aisleRow = st.seat1Row - 1;
-      const ptsToU5 = buildPath([
-        { c: st.seat1Col, r: st.seat1Row },
-        { c: st.seat1Col, r: aisleRow },
-        { c: COLS.AE, r: aisleRow },
-        { c: COLS.AE, r: 10 },
-        { c: COLS.AO, r: 10 },
-        { c: COLS.AO, r: 5 },
-        { c: COLS.U, r: 5 }
-      ]);
+      // Fila 1 (azul, sentada en fila 11) se levanta directo a fila 10 y va derecho a AO10 sin pasar por AE10.
+      // Las filas 2, 3 y 4 salen hacia la izquierda hasta el pasillo AE, suben a AE10 y cruzan a AO10.
+      const baseWaypoints = st.group === 1
+        ? [
+            { c: st.seat1Col, r: st.seat1Row },
+            { c: st.seat1Col, r: 10 },
+            { c: COLS.AO, r: 10 },
+            { c: COLS.AO, r: 5 },
+            { c: COLS.U, r: 5 }
+          ]
+        : [
+            { c: st.seat1Col, r: st.seat1Row },
+            { c: st.seat1Col, r: aisleRow },
+            { c: COLS.AE, r: aisleRow },
+            { c: COLS.AE, r: 10 },
+            { c: COLS.AO, r: 10 },
+            { c: COLS.AO, r: 5 },
+            { c: COLS.U, r: 5 }
+          ];
+
+      const ptsToU5 = buildPath(baseWaypoints);
       const distToU5 = pathLength(ptsToU5);
 
       const fullStagePts = buildPath([
-        { c: st.seat1Col, r: st.seat1Row },
-        { c: st.seat1Col, r: aisleRow },
-        { c: COLS.AE, r: aisleRow },
-        { c: COLS.AE, r: 10 },
-        { c: COLS.AO, r: 10 },
-        { c: COLS.AO, r: 5 },
-        { c: COLS.U, r: 5 },
+        ...baseWaypoints,
         { c: st.stageCol, r: 5 },
         { c: st.stageCol, r: st.stageRow }
       ]);
