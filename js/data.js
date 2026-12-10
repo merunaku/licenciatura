@@ -38,7 +38,7 @@ window.TheaterApp = window.TheaterApp || {};
     C:  letterToCol('C'),  // 3  (Escalera lateral izquierda)
     D:  letterToCol('D'),  // 4  (Borde izquierdo del pozo central)
     K:  letterToCol('K'),  // 11
-    N:  letterToCol('N'),  // 14
+    N:  letterToCol('N'),  // 14 (Bajada por columna N hasta fila 5 para ADASME..FUENTES)
     O:  letterToCol('O'),  // 15
     U:  letterToCol('U'),  // 21 (Puesto central de Profe U6)
     V:  letterToCol('V'),  // 22
@@ -61,7 +61,7 @@ window.TheaterApp = window.TheaterApp || {};
 
   // Formación inicial vertical en AE35:AE63 y coordenadas destino por etapa
   const INITIAL_STUDENTS = [
-    // Fila 1 (AE35:AE41): BRAVO .. ADASME
+    // Fila 1 (AE35:AE41): BRAVO .. ADASME (en escenario: N2..T2)
     { name: 'BRAVO',     group: 1, startRow: 35, stageCol: letterToCol('T'),  stageRow: 2, seat1Col: COLS.AN,     seat1Row: 11, seat2Col: COLS.AH,     seat2Row: 11 },
     { name: 'BARRERA',   group: 1, startRow: 36, stageCol: letterToCol('S'),  stageRow: 2, seat1Col: COLS.AN - 1, seat1Row: 11, seat2Col: COLS.AH + 1, seat2Row: 11 },
     { name: 'BALANTA',   group: 1, startRow: 37, stageCol: letterToCol('R'),  stageRow: 2, seat1Col: COLS.AN - 2, seat1Row: 11, seat2Col: COLS.AH + 2, seat2Row: 11 },
@@ -70,7 +70,7 @@ window.TheaterApp = window.TheaterApp || {};
     { name: 'AEDO',      group: 1, startRow: 40, stageCol: letterToCol('O'),  stageRow: 2, seat1Col: COLS.AN - 5, seat1Row: 11, seat2Col: COLS.AH + 5, seat2Row: 11 },
     { name: 'ADASME',    group: 1, startRow: 41, stageCol: COLS.N,            stageRow: 2, seat1Col: COLS.AH,     seat1Row: 11, seat2Col: COLS.AN,     seat2Row: 11 },
 
-    // Fila 2 (AE42:AE49): FUENTES .. CARRIZO
+    // Fila 2 (AE42:AE49): FUENTES .. CARRIZO (en escenario: V2..AC2)
     { name: 'FUENTES',   group: 2, startRow: 42, stageCol: COLS.AC,           stageRow: 2, seat1Col: COLS.AN,     seat1Row: 13, seat2Col: COLS.AG,     seat2Row: 13 },
     { name: 'FERNANDEZ', group: 2, startRow: 43, stageCol: letterToCol('AB'), stageRow: 2, seat1Col: COLS.AN - 1, seat1Row: 13, seat2Col: COLS.AG + 1, seat2Row: 13 },
     { name: 'ESTRADA',   group: 2, startRow: 44, stageCol: letterToCol('AA'), stageRow: 2, seat1Col: COLS.AN - 2, seat1Row: 13, seat2Col: COLS.AG + 2, seat2Row: 13 },
@@ -80,7 +80,7 @@ window.TheaterApp = window.TheaterApp || {};
     { name: 'CERNA',     group: 2, startRow: 48, stageCol: letterToCol('W'),  stageRow: 2, seat1Col: COLS.AN - 6, seat1Row: 13, seat2Col: COLS.AG + 6, seat2Row: 13 },
     { name: 'CARRIZO',   group: 2, startRow: 49, stageCol: COLS.V,            stageRow: 2, seat1Col: COLS.AG,     seat1Row: 13, seat2Col: COLS.AN,     seat2Row: 13 },
 
-    // Fila 3 (AE50:AE57): PONCE .. GALLARDO
+    // Fila 3 (AE50:AE57): PONCE .. GALLARDO (en escenario: O4..V4)
     { name: 'PONCE',     group: 3, startRow: 50, stageCol: letterToCol('V'),  stageRow: 4, seat1Col: COLS.AN,     seat1Row: 15, seat2Col: COLS.AG,     seat2Row: 15 },
     { name: 'PINTO',     group: 3, startRow: 51, stageCol: letterToCol('U'),  stageRow: 4, seat1Col: COLS.AN - 1, seat1Row: 15, seat2Col: COLS.AG + 1, seat2Row: 15 },
     { name: 'MOYA',      group: 3, startRow: 52, stageCol: letterToCol('T'),  stageRow: 4, seat1Col: COLS.AN - 2, seat1Row: 15, seat2Col: COLS.AG + 2, seat2Row: 15 },
@@ -90,7 +90,7 @@ window.TheaterApp = window.TheaterApp || {};
     { name: 'GONZALEZ',  group: 3, startRow: 56, stageCol: letterToCol('P'),  stageRow: 4, seat1Col: COLS.AN - 6, seat1Row: 15, seat2Col: COLS.AG + 6, seat2Row: 15 },
     { name: 'GALLARDO',  group: 3, startRow: 57, stageCol: COLS.O,            stageRow: 4, seat1Col: COLS.AG,     seat1Row: 15, seat2Col: COLS.AN,     seat2Row: 15 },
 
-    // Fila 4 (AE58:AE63): RIFFO .. RUBIO
+    // Fila 4 (AE58:AE63): RIFFO .. RUBIO (en escenario: W4..AB4)
     { name: 'RIFFO',     group: 4, startRow: 58, stageCol: COLS.AB,           stageRow: 4, seat1Col: COLS.AL,     seat1Row: 17, seat2Col: COLS.AG,     seat2Row: 17 },
     { name: 'URRA',      group: 4, startRow: 59, stageCol: letterToCol('AA'), stageRow: 4, seat1Col: COLS.AL - 1, seat1Row: 17, seat2Col: COLS.AG + 1, seat2Row: 17 },
     { name: 'VÉLIZ',     group: 4, startRow: 60, stageCol: letterToCol('Z'),  stageRow: 4, seat1Col: COLS.AL - 2, seat1Row: 17, seat2Col: COLS.AG + 2, seat2Row: 17 },
@@ -108,13 +108,15 @@ window.TheaterApp = window.TheaterApp || {};
   ];
 
   // Orden de bajada del escenario:
-  // Onda 1: ADASME .. FUENTES
-  // Onda 2 (inicia apenas FUENTES llega a U5 al lado de Profe): GALLARDO .. RIFFO
+  // Onda 1 (fila superior N2..AC2): ADASME .. FUENTES (pasan por columna N hasta fila 5)
+  // Onda 2 (fila media O4..AB4, en el orden exacto en que están en el escenario de izquierda a derecha O4 -> AB4):
+  // GALLARDO (O4), GONZALEZ (P4), LIZAMA (Q4), MARTINEZ (R4), MIRANDA (S4), MOYA (T4), PINTO (U4), PONCE (V4),
+  // RUBIO (W4), SAYER (X4), VELÁZQUEZ (Y4), VÉLIZ (Z4), URRA (AA4), RIFFO (AB4)
   const DESCENT_ORDER_NAMES = [
     'ADASME', 'AEDO', 'ALDEA', 'ARCE', 'BALANTA', 'BARRERA', 'BRAVO',
     'CARRIZO', 'CERNA', 'CIFUENTES', 'CORTÉS', 'CORTES', 'ESTRADA', 'FERNANDEZ', 'FUENTES',
     'GALLARDO', 'GONZALEZ', 'LIZAMA', 'MARTINEZ', 'MIRANDA', 'MOYA', 'PINTO', 'PONCE',
-    'RIFFO', 'URRA', 'VÉLIZ', 'VELÁZQUEZ', 'SAYER', 'RUBIO'
+    'RUBIO', 'SAYER', 'VELÁZQUEZ', 'VÉLIZ', 'URRA', 'RIFFO'
   ];
 
   function describeCell(c, r) {

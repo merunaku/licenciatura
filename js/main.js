@@ -10,7 +10,7 @@
   const { createChoreography } = ns.CHOREO;
   const { screenToCell, renderFrame } = ns.RENDER;
 
-  const STORAGE_KEY = 'teatro_coreografia_state_v4';
+  const STORAGE_KEY = 'teatro_coreografia_state_v5';
   const SIM = createChoreography();
 
   const state = {
@@ -70,7 +70,7 @@
     if (step < m.stage1End) return 'Etapa 1 · Entrada con Profe en AE10';
     if (step < m.stage2End) return 'Etapa 2 · Sentarse en bloque derecho';
     if (step < m.stage3End) return 'Etapa 3 · Subida escalera derecha AO10→AO5';
-    if (step < m.stage4End) return 'Etapa 4 · Bajada escalera derecha AO5→AO10';
+    if (step < m.stage4End) return 'Etapa 4 · Bajada por columna N→fila 5 y AO5→AO10';
     return 'Etapa 5 · Salida por filas sin solapamiento por AE64';
   }
 
