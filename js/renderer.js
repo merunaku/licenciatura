@@ -141,7 +141,7 @@ window.TheaterApp = window.TheaterApp || {};
     ctx.font = `bold ${Math.max(8, Math.min(13, m.cellH * 1.35))}px 'Google Sans Code', monospace`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('POZO CENTRAL DE ORQUESTA (D7:AN9)', pPit.x + pitW / 2, pPit.y + pitH / 2);
+    ctx.fillText('POZO CENTRAL DE ORQUESTA', pPit.x + pitW / 2, pPit.y + pitH / 2);
 
     // 5. Escaleras laterales en columnas C y AO (filas 5..10)
     [COLS.C, COLS.AO].forEach((stairCol) => {
