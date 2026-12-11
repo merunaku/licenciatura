@@ -179,12 +179,6 @@
   flex-shrink: 0;
 }
 
-.swatch-profe { background-color: #d92d20; }
-.swatch-f1 { background-color: #2563eb; }
-.swatch-f2 { background-color: #059669; }
-.swatch-f3 { background-color: #d97706; }
-.swatch-f4 { background-color: #9333ea; }
-
 .control-deck {
   background-color: var(--surface-dim);
   border-radius: 24px;

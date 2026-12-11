@@ -1,7 +1,11 @@
 /**
  * choreography.js
- * Motor matemático de rutas Manhattan, interpolación por pasos de cuadrícula
- * y construcción determinista de las 5 etapas coreográficas.
+ * Motor coreográfico maestro:
+ * - Fila 11 (nueva fila agregada después de la 10) funciona exclusivamente como pasillo de tránsito
+ *   transversal frontal (la fila 10 queda libre sin tránsito; todo el flujo horizontal circula por fila 11).
+ * - Cuando baja la fila 3 (segunda línea del escenario), baja primero el alumno más alejado de la escalera
+ *   y sigue inmediatamente al último alumno que pasa por su lado de la fila 1 (línea superior del escenario).
+ * - La mecánica del 4°D permanece completamente intacta.
  */
 window.TheaterApp = window.TheaterApp || {};
 
@@ -10,10 +14,11 @@ window.TheaterApp = window.TheaterApp || {};
 
   const {
     COLS,
-    ROW_META,
-    INITIAL_STUDENTS,
-    STAGE_ORDER_NAMES,
-    DESCENT_ORDER_NAMES,
+    ROW_MAX,
+    CLASS_PALETTES,
+    CLASSES_CONFIG,
+    STAGE_ORDER_4D,
+    DESCENT_ORDER_4D,
     colToLetter
   } = ns.DATA;
 
@@ -57,320 +62,603 @@ window.TheaterApp = window.TheaterApp || {};
     return { c: last.c, r: last.r };
   }
 
+  function addSeg(actor, startStep, pts, label) {
+    const p = buildPath(pts);
+    const len = pathLength(p);
+    const endStep = startStep + len;
+    actor.segments.push({ startStep, endStep, pts: p, len, label });
+    return endStep;
+  }
+
   function createChoreography() {
-    const actors = [];
+    const allActors = [];
+    const classBundles = [];
 
-    const profe = {
-      id: 'PROFE',
-      name: 'PROFE',
-      isProfe: true,
-      group: 0,
-      fill: '#d92d20',
-      text: '#ffffff',
-      segments: []
-    };
-
-    const students = INITIAL_STUDENTS.map((s) => {
-      const meta = ROW_META[s.group - 1];
-      const stageOrderIdx = STAGE_ORDER_NAMES.indexOf(s.name);
-      const descentOrderIdx = DESCENT_ORDER_NAMES.indexOf(s.name);
-      return {
-        ...s,
-        id: s.name,
-        isProfe: false,
-        fill: meta.fill,
-        text: meta.text,
-        stageOrderIdx,
-        descentOrderIdx,
+    CLASSES_CONFIG.forEach((cls) => {
+      const pal = CLASS_PALETTES[cls.id];
+      const profe = {
+        id: `PROFE_${cls.id}`,
+        name: cls.id === '4D' ? 'PROFE' : `PROFE ${cls.label}`,
+        classId: cls.id,
+        classLabel: cls.label,
+        side: cls.side,
+        isProfe: true,
+        group: 0,
+        fill: pal.profeFill,
+        text: '#ffffff',
         segments: []
       };
+
+      const students = cls.students.map((s) => ({
+        ...s,
+        id: `${cls.id}_${s.name}`,
+        classId: cls.id,
+        classLabel: cls.label,
+        side: cls.side,
+        isProfe: false,
+        fill: pal.rows[s.group - 1],
+        text: '#ffffff',
+        segments: []
+      }));
+
+      allActors.push(profe, ...students);
+      classBundles.push({ cls, profe, students });
     });
 
-    function addSeg(actor, startStep, pts, label) {
-      const p = buildPath(pts);
-      const len = pathLength(p);
-      const endStep = startStep + len;
-      actor.segments.push({ startStep, endStep, pts: p, len, label });
-      return endStep;
-    }
+    // =========================================================================
+    // FASE 1: ENTRADA SIMULTÁNEA DE LOS 6 CURSOS Y UBICACIÓN EN PLATEA
+    // =========================================================================
+    let globalMaxAllStudentsAtRowEnd = 0;
 
-    // --- ETAPA 1: Entrada desde AE34:AE63 con Profe esperando en AE10 ---
-    const tProfeAE10 = addSeg(
-      profe,
-      0,
-      [{ c: COLS.AE, r: 34 }, { c: COLS.AE, r: 10 }],
-      'Subiendo a AE10 para recibir filas'
-    );
+    classBundles.forEach(({ cls, profe, students }) => {
+      const aisleCol = cls.aisleCol;
+      const waitAisleRow = cls.profeSeatRow - 1; // Fila 11 (pasillo exclusivo de tránsito) para 4°A y 4°D
 
-    let maxStage1End = tProfeAE10;
-    students.forEach((st) => {
-      const standRow = st.seat1Row - 1;
-      const p = [
-        { c: COLS.AE, r: st.startRow },
-        { c: COLS.AE, r: standRow },
-        { c: st.seat1Col, r: standRow }
-      ];
-      const endT = addSeg(st, 0, p, `Entrando a fila ${standRow} (${colToLetter(st.seat1Col)}${standRow})`);
-      if (endT > maxStage1End) maxStage1End = endT;
-    });
-
-    const stage1End = Math.ceil(maxStage1End) + 4;
-
-    // --- ETAPA 2: Profe pasa a AG10 y las 4 filas se sientan ---
-    const tProfeAG10 = addSeg(profe, stage1End, [{ c: COLS.AE, r: 10 }, { c: COLS.AG, r: 10 }], 'Pasando a AG10');
-    const sit1Start = tProfeAG10 + 2;
-    addSeg(profe, sit1Start, [{ c: COLS.AG, r: 10 }, { c: COLS.AG, r: 11 }], 'Sentado en AG11');
-    students.forEach((st) => {
-      const standRow = st.seat1Row - 1;
-      addSeg(
-        st,
-        sit1Start,
-        [{ c: st.seat1Col, r: standRow }, { c: st.seat1Col, r: st.seat1Row }],
-        `Sentado en ${colToLetter(st.seat1Col)}${st.seat1Row}`
+      const tProfeWait = addSeg(
+        profe,
+        0,
+        [
+          { c: aisleCol, r: cls.entryStartRow },
+          { c: aisleCol, r: waitAisleRow }
+        ],
+        `${cls.label}: Docente guiando entrada por pasillo ${colToLetter(aisleCol)}`
       );
-    });
-    const stage2End = sit1Start + 10;
 
-    // --- ETAPA 3: Subida de a uno usando EXCLUSIVAMENTE escalera derecha AO10->AO5 ---
-    const tProfeU6 = addSeg(
-      profe,
-      stage2End,
-      [
-        { c: COLS.AG, r: 11 },
-        { c: COLS.AG, r: 10 },
-        { c: COLS.AO, r: 10 },
-        { c: COLS.AO, r: 5 },
-        { c: COLS.U, r: 5 },
-        { c: COLS.U, r: 6 }
-      ],
-      'Subiendo por escalera derecha AO10→AO5 hacia puesto central U6'
-    );
-
-    const orderedStudents = [...students].sort((a, b) => a.stageOrderIdx - b.stageOrderIdx);
-    let nextReleaseStep = tProfeU6 + 2;
-    let maxStage3End = tProfeU6;
-
-    orderedStudents.forEach((st) => {
-      const aisleRow = st.seat1Row - 1;
-      // Fila 1 (azul, sentada en fila 11) sube directo por fila 10 -> AO10 sin pasar por AE10.
-      const baseWaypoints = st.group === 1
-        ? [
-            { c: st.seat1Col, r: st.seat1Row },
-            { c: st.seat1Col, r: 10 },
-            { c: COLS.AO, r: 10 },
-            { c: COLS.AO, r: 5 },
-            { c: COLS.U, r: 5 }
-          ]
-        : [
-            { c: st.seat1Col, r: st.seat1Row },
-            { c: st.seat1Col, r: aisleRow },
-            { c: COLS.AE, r: aisleRow },
-            { c: COLS.AE, r: 10 },
-            { c: COLS.AO, r: 10 },
-            { c: COLS.AO, r: 5 },
-            { c: COLS.U, r: 5 }
-          ];
-
-      const ptsToU5 = buildPath(baseWaypoints);
-      const distToU5 = pathLength(ptsToU5);
-
-      const fullStagePts = buildPath([
-        ...baseWaypoints,
-        { c: st.stageCol, r: 5 },
-        { c: st.stageCol, r: st.stageRow }
-      ]);
-
-      const endT = addSeg(
-        st,
-        nextReleaseStep,
-        fullStagePts,
-        `Subiendo por escalera derecha AO10→AO5 hacia ${colToLetter(st.stageCol)}${st.stageRow}`
-      );
-      if (endT > maxStage3End) maxStage3End = endT;
-
-      nextReleaseStep = nextReleaseStep + distToU5;
-    });
-
-    const stage3End = Math.ceil(maxStage3End) + 8;
-
-    // --- ETAPA 4: Bajada por escalera derecha AO5 -> AO10 ---
-    const descentOrdered = [...students].sort((a, b) => a.descentOrderIdx - b.descentOrderIdx);
-    const frontWave = descentOrdered.filter((s) => s.group === 1 || s.group === 2);
-    const backWave = descentOrdered.filter((s) => s.group === 3 || s.group === 4);
-
-    let descentCursor = stage3End;
-    let fuentesAtProfeTime = stage3End;
-    let maxStudentsStandingEnd = stage3End;
-
-    frontWave.forEach((st) => {
-      const standRow = st.seat2Row - 1;
-      if (st.name === 'FUENTES') {
-        const ptsToProfeSide = buildPath([
-          { c: st.stageCol, r: st.stageRow },
-          { c: COLS.N, r: st.stageRow },
-          { c: COLS.N, r: 5 },
-          { c: COLS.U, r: 5 }
-        ]);
-        fuentesAtProfeTime = descentCursor + pathLength(ptsToProfeSide);
+      if (tProfeWait > globalMaxAllStudentsAtRowEnd) {
+        globalMaxAllStudentsAtRowEnd = tProfeWait;
       }
 
-      // Fila 1 (azul, seat2Row === 11 -> standRow === 10): al bajar por AO5 -> AO10 queda directo
-      // en fila 10 frente a sus asientos (AN10..AH10) sin ir hasta AE10.
-      const descentPts = st.group === 1
-        ? buildPath([
+      students.forEach((st) => {
+        const standRow = st.seat1Row - 1;
+        const endT = addSeg(
+          st,
+          0,
+          [
+            { c: aisleCol, r: st.startRow },
+            { c: aisleCol, r: standRow },
+            { c: st.seat1Col, r: standRow }
+          ],
+          `${cls.label} · Fila ${st.group}: En posición frente a ${colToLetter(st.seat1Col)}${st.seat1Row}`
+        );
+        if (endT > globalMaxAllStudentsAtRowEnd) {
+          globalMaxAllStudentsAtRowEnd = endT;
+        }
+      });
+    });
+
+    let maxAllProfesBeforeSeat = 0;
+    const profePassStart = Math.ceil(globalMaxAllStudentsAtRowEnd) + 1;
+
+    classBundles.forEach(({ cls, profe }) => {
+      const aisleCol = cls.aisleCol;
+      const waitAisleRow = cls.profeSeatRow - 1;
+      const tProfeBeforeSeat = addSeg(
+        profe,
+        profePassStart,
+        [
+          { c: aisleCol, r: waitAisleRow },
+          { c: cls.profeSeatCol, r: waitAisleRow }
+        ],
+        `${cls.label}: Docente pasando a ${colToLetter(cls.profeSeatCol)}${waitAisleRow}`
+      );
+      if (tProfeBeforeSeat > maxAllProfesBeforeSeat) {
+        maxAllProfesBeforeSeat = tProfeBeforeSeat;
+      }
+    });
+
+    const globalSimultaneousSitTime = maxAllProfesBeforeSeat + 2;
+
+    classBundles.forEach(({ cls, profe, students }) => {
+      const waitAisleRow = cls.profeSeatRow - 1;
+      addSeg(
+        profe,
+        globalSimultaneousSitTime,
+        [
+          { c: cls.profeSeatCol, r: waitAisleRow },
+          { c: cls.profeSeatCol, r: cls.profeSeatRow }
+        ],
+        `${cls.label}: Docente sentado en ${colToLetter(cls.profeSeatCol)}${cls.profeSeatRow}`
+      );
+
+      students.forEach((st) => {
+        const standRow = st.seat1Row - 1;
+        addSeg(
+          st,
+          globalSimultaneousSitTime,
+          [
+            { c: st.seat1Col, r: standRow },
+            { c: st.seat1Col, r: st.seat1Row }
+          ],
+          `${cls.label} · Fila ${st.group}: Sentado en ${colToLetter(st.seat1Col)}${st.seat1Row}`
+        );
+      });
+    });
+
+    const phase1End = globalSimultaneousSitTime + 8;
+
+    // =========================================================================
+    // FASE 2: SUBIDA AL ESCENARIO Y REGRESO POR CURSO (4°A → 4°B → 4°C → 4°D → 4°E → 4°F)
+    // =========================================================================
+    let stageCursor = phase1End;
+    const classStageWindows = {};
+
+    classBundles.forEach(({ cls, profe, students }) => {
+      const clsStart = stageCursor;
+
+      // 4°D: Mecánica original completamente intacta
+      if (cls.id === '4D') {
+        const tProfeU6 = addSeg(
+          profe,
+          clsStart,
+          [
+            { c: COLS.AG, r: 12 },
+            { c: COLS.AG, r: 11 },
+            { c: COLS.AN, r: 11 },
+            { c: COLS.AN, r: 5 },
+            { c: COLS.U, r: 5 },
+            { c: COLS.U, r: 6 }
+          ],
+          '4°D: Profe subiendo por escalera derecha AN11→AN5 hacia U6'
+        );
+
+        const orderedStudents = [...students].sort(
+          (a, b) => STAGE_ORDER_4D.indexOf(a.name) - STAGE_ORDER_4D.indexOf(b.name)
+        );
+        let nextReleaseStep = tProfeU6 + 2;
+        let maxStage3End = tProfeU6;
+
+        orderedStudents.forEach((st) => {
+          const aisleRow = st.seat1Row - 1;
+          const baseWaypoints = st.group === 1
+            ? [
+                { c: st.seat1Col, r: st.seat1Row },
+                { c: st.seat1Col, r: 11 },
+                { c: COLS.AN, r: 11 },
+                { c: COLS.AN, r: 5 },
+                { c: COLS.U, r: 5 }
+              ]
+            : [
+                { c: st.seat1Col, r: st.seat1Row },
+                { c: st.seat1Col, r: aisleRow },
+                { c: COLS.AE, r: aisleRow },
+                { c: COLS.AE, r: 11 },
+                { c: COLS.AN, r: 11 },
+                { c: COLS.AN, r: 5 },
+                { c: COLS.U, r: 5 }
+              ];
+
+          const ptsToU5 = buildPath(baseWaypoints);
+          const distToU5 = pathLength(ptsToU5);
+
+          const fullStagePts = buildPath([
+            ...baseWaypoints,
+            { c: st.stageCol, r: 5 },
+            { c: st.stageCol, r: st.stageRow }
+          ]);
+
+          const endT = addSeg(
+            st,
+            nextReleaseStep,
+            fullStagePts,
+            `4°D · ${st.name}: Subiendo por escalera derecha AN11→AN5 hacia ${colToLetter(st.stageCol)}${st.stageRow}`
+          );
+          if (endT > maxStage3End) maxStage3End = endT;
+          nextReleaseStep = nextReleaseStep + distToU5;
+        });
+
+        const stage3End = Math.ceil(maxStage3End) + 8;
+
+        const descentOrdered = [...students].sort(
+          (a, b) => DESCENT_ORDER_4D.indexOf(a.name) - DESCENT_ORDER_4D.indexOf(b.name)
+        );
+        const frontWave = descentOrdered.filter((s) => s.group === 1 || s.group === 2);
+        const backWave = descentOrdered.filter((s) => s.group === 3 || s.group === 4);
+
+        let descentCursor = stage3End;
+        let fuentesAtProfeTime = stage3End;
+        let maxStudentsStandingEnd = stage3End;
+
+        frontWave.forEach((st) => {
+          const standRow = st.seat2Row - 1;
+          if (st.name === 'FUENTES') {
+            const ptsToProfeSide = buildPath([
+              { c: st.stageCol, r: st.stageRow },
+              { c: COLS.N, r: st.stageRow },
+              { c: COLS.N, r: 5 },
+              { c: COLS.U, r: 5 }
+            ]);
+            fuentesAtProfeTime = descentCursor + pathLength(ptsToProfeSide);
+          }
+
+          const descentPts = st.group === 1
+            ? buildPath([
+                { c: st.stageCol, r: st.stageRow },
+                { c: COLS.N, r: st.stageRow },
+                { c: COLS.N, r: 5 },
+                { c: COLS.AN, r: 5 },
+                { c: COLS.AN, r: 11 },
+                { c: st.seat2Col, r: 11 }
+              ])
+            : buildPath([
+                { c: st.stageCol, r: st.stageRow },
+                { c: COLS.N, r: st.stageRow },
+                { c: COLS.N, r: 5 },
+                { c: COLS.AN, r: 5 },
+                { c: COLS.AN, r: 11 },
+                { c: COLS.AE, r: 11 },
+                { c: COLS.AE, r: standRow },
+                { c: st.seat2Col, r: standRow }
+              ]);
+
+          const endT = addSeg(
+            st,
+            descentCursor,
+            descentPts,
+            `4°D · ${st.name}: Bajando por columna N→fila 5 y escalera AN5→AN11 hacia ${colToLetter(st.seat2Col)}${standRow}`
+          );
+          if (endT > maxStudentsStandingEnd) maxStudentsStandingEnd = endT;
+          descentCursor += 2.2;
+        });
+
+        let backWaveCursor = Math.max(descentCursor, fuentesAtProfeTime);
+
+        backWave.forEach((st) => {
+          const standRow = st.seat2Row - 1;
+          const descentPts = buildPath([
             { c: st.stageCol, r: st.stageRow },
-            { c: COLS.N, r: st.stageRow },
-            { c: COLS.N, r: 5 },
-            { c: COLS.AO, r: 5 },
-            { c: COLS.AO, r: 10 },
-            { c: st.seat2Col, r: 10 }
-          ])
-        : buildPath([
-            { c: st.stageCol, r: st.stageRow },
-            { c: COLS.N, r: st.stageRow },
-            { c: COLS.N, r: 5 },
-            { c: COLS.AO, r: 5 },
-            { c: COLS.AO, r: 10 },
-            { c: COLS.AE, r: 10 },
+            { c: st.stageCol, r: 5 },
+            { c: COLS.AN, r: 5 },
+            { c: COLS.AN, r: 11 },
+            { c: COLS.AE, r: 11 },
             { c: COLS.AE, r: standRow },
             { c: st.seat2Col, r: standRow }
           ]);
+          const endT = addSeg(
+            st,
+            backWaveCursor,
+            descentPts,
+            `4°D · ${st.name}: Bajando desde ${colToLetter(st.stageCol)}4 por escalera AN5→AN11 hacia ${colToLetter(st.seat2Col)}${standRow}`
+          );
+          if (endT > maxStudentsStandingEnd) maxStudentsStandingEnd = endT;
+          backWaveCursor += 2.2;
+        });
 
-      const endT = addSeg(
-        st,
-        descentCursor,
-        descentPts,
-        `Bajando por columna N→fila 5 y escalera AO5→AO10 hacia ${colToLetter(st.seat2Col)}${standRow}`
+        const tProfeReturnAG11 = addSeg(
+          profe,
+          maxStudentsStandingEnd + 2,
+          [
+            { c: COLS.U, r: 6 },
+            { c: COLS.U, r: 5 },
+            { c: COLS.AN, r: 5 },
+            { c: COLS.AN, r: 11 },
+            { c: COLS.AG, r: 11 }
+          ],
+          '4°D: Profe bajando por escalera derecha AN5→AN11 hacia AG11'
+        );
+
+        const simultaneousSitStart = tProfeReturnAG11 + 3;
+        addSeg(profe, simultaneousSitStart, [{ c: COLS.AG, r: 11 }, { c: COLS.AG, r: 12 }], '4°D: Profe sentado en AG12');
+        students.forEach((st) => {
+          const standRow = st.seat2Row - 1;
+          addSeg(
+            st,
+            simultaneousSitStart,
+            [{ c: st.seat2Col, r: standRow }, { c: st.seat2Col, r: st.seat2Row }],
+            `4°D · ${st.name}: Sentado en ${colToLetter(st.seat2Col)}${st.seat2Row}`
+          );
+        });
+
+        const clsEnd = simultaneousSitStart + 8;
+        classStageWindows[cls.id] = { start: clsStart, end: clsEnd };
+        stageCursor = clsEnd + 4;
+        return;
+      }
+
+      // 4°A, 4°B, 4°C, 4°E, 4°F:
+      const isLeft = cls.side === 'left';
+      const aisleCol = cls.aisleCol;
+      const stairCol = cls.stairCol;
+      const profeRow = cls.profeSeatRow;
+      const profeAisleRow = profeRow - 1;
+
+      const tProfeU6 = addSeg(
+        profe,
+        clsStart,
+        [
+          { c: cls.profeSeatCol, r: profeRow },
+          { c: cls.profeSeatCol, r: profeAisleRow },
+          { c: aisleCol, r: profeAisleRow },
+          { c: aisleCol, r: 11 },
+          { c: stairCol, r: 11 },
+          { c: stairCol, r: 5 },
+          { c: COLS.U, r: 5 },
+          { c: COLS.U, r: 6 }
+        ],
+        `${cls.label}: Docente por pasillo ${colToLetter(aisleCol)} y pasillo transversal 11 hacia U6`
       );
-      if (endT > maxStudentsStandingEnd) maxStudentsStandingEnd = endT;
-      descentCursor += 2.2;
-    });
 
-    let backWaveCursor = Math.max(descentCursor, fuentesAtProfeTime);
-
-    backWave.forEach((st) => {
-      const standRow = st.seat2Row - 1;
-      const descentPts = buildPath([
-        { c: st.stageCol, r: st.stageRow },
-        { c: st.stageCol, r: 5 },
-        { c: COLS.AO, r: 5 },
-        { c: COLS.AO, r: 10 },
-        { c: COLS.AE, r: 10 },
-        { c: COLS.AE, r: standRow },
-        { c: st.seat2Col, r: standRow }
-      ]);
-      const endT = addSeg(
-        st,
-        backWaveCursor,
-        descentPts,
-        `Bajando desde ${colToLetter(st.stageCol)}4 por escalera AO5→AO10 hacia ${colToLetter(st.seat2Col)}${standRow}`
-      );
-      if (endT > maxStudentsStandingEnd) maxStudentsStandingEnd = endT;
-      backWaveCursor += 2.2;
-    });
-
-    const tProfeReturnAG10 = addSeg(
-      profe,
-      maxStudentsStandingEnd + 2,
-      [
-        { c: COLS.U, r: 6 },
-        { c: COLS.U, r: 5 },
-        { c: COLS.AO, r: 5 },
-        { c: COLS.AO, r: 10 },
-        { c: COLS.AG, r: 10 }
-      ],
-      'Bajando por escalera derecha AO5→AO10 hacia AG10'
-    );
-
-    const simultaneousSitStart = tProfeReturnAG10 + 3;
-    addSeg(profe, simultaneousSitStart, [{ c: COLS.AG, r: 10 }, { c: COLS.AG, r: 11 }], 'Sentado en AG11');
-    students.forEach((st) => {
-      const standRow = st.seat2Row - 1;
-      addSeg(
-        st,
-        simultaneousSitStart,
-        [{ c: st.seat2Col, r: standRow }, { c: st.seat2Col, r: st.seat2Row }],
-        `Sentado en ${colToLetter(st.seat2Col)}${st.seat2Row}`
-      );
-    });
-    const stage4End = simultaneousSitStart + 10;
-
-    // --- ETAPA 5: Salida desde los asientos hacia AE64 sin solapamiento ---
-    const tProfeWaitExit = addSeg(
-      profe,
-      stage4End,
-      [
-        { c: COLS.AG, r: 11 },
-        { c: COLS.AG, r: 10 },
-        { c: COLS.AE, r: 10 }
-      ],
-      'Esperando en AE10 salida ordenada de las 4 filas'
-    );
-
-    let prevRowLastOutToAisleTime = tProfeWaitExit + 1;
-    let maxStudentExitEnd = tProfeWaitExit;
-
-    [1, 2, 3, 4].forEach((grp) => {
-      const grpStudents = students
-        .filter((s) => s.group === grp)
-        .sort((a, b) => a.seat2Col - b.seat2Col);
-
-      let rowStartBase = prevRowLastOutToAisleTime + 1.5;
-      let prevStartInRow = -Infinity;
-      let lastAEEntryInThisRow = rowStartBase;
-
-      grpStudents.forEach((st) => {
-        const standRow = st.seat2Row - 1;
-        const distToAE = 1 + (st.seat2Col - COLS.AE);
-        const startT = Math.max(rowStartBase, prevStartInRow + 1.5);
-        const aeJunctionTime = startT + distToAE;
-
-        prevStartInRow = startT;
-        if (aeJunctionTime > lastAEEntryInThisRow) {
-          lastAEEntryInThisRow = aeJunctionTime;
-        }
-
-        const exitPts = buildPath([
-          { c: st.seat2Col, r: st.seat2Row },
-          { c: st.seat2Col, r: standRow },
-          { c: COLS.AE, r: standRow },
-          { c: COLS.AE, r: 64 }
-        ]);
-        const endT = addSeg(st, startT, exitPts, 'Saliendo en fila india por pasillo AE hacia salida AE64');
-        if (endT > maxStudentExitEnd) maxStudentExitEnd = endT;
+      const ascStudents = [...students].sort((a, b) => {
+        if (a.group !== b.group) return a.group - b.group;
+        return isLeft ? (b.seat1Col - a.seat1Col) : (a.seat1Col - b.seat1Col);
       });
 
-      prevRowLastOutToAisleTime = lastAEEntryInThisRow;
+      let nextReleaseStep = tProfeU6 + 2;
+      let maxAscEnd = tProfeU6;
+
+      ascStudents.forEach((st) => {
+        const standRow = st.seat1Row - 1;
+        const baseWaypoints = [
+          { c: st.seat1Col, r: st.seat1Row },
+          { c: st.seat1Col, r: standRow },
+          { c: aisleCol, r: standRow },
+          { c: aisleCol, r: 11 },
+          { c: stairCol, r: 11 },
+          { c: stairCol, r: 5 },
+          { c: COLS.U, r: 5 }
+        ];
+
+        const ptsToU5 = buildPath(baseWaypoints);
+        const distToU5 = pathLength(ptsToU5);
+
+        const fullAscPts = buildPath([
+          ...baseWaypoints,
+          { c: st.stageCol, r: 5 },
+          { c: st.stageCol, r: st.stageRow }
+        ]);
+
+        const endT = addSeg(
+          st,
+          nextReleaseStep,
+          fullAscPts,
+          `${cls.label} · ${st.name}: Por pasillo ${colToLetter(aisleCol)}, pasillo 11 y escalera ${colToLetter(stairCol)} hacia ${colToLetter(st.stageCol)}${st.stageRow}`
+        );
+        if (endT > maxAscEnd) maxAscEnd = endT;
+        nextReleaseStep = nextReleaseStep + distToU5;
+      });
+
+      const stageReadyEnd = Math.ceil(maxAscEnd) + 8;
+
+      // Descenso ordenado:
+      // 1) TopWave (fila superior del escenario, stageLine === 1):
+      //    Baja primero desde el extremo más alejado de la escalera dando la vuelta por outerLoopCol -> fila 5 -> escalera.
+      // 2) BottomWave (fila inferior del escenario / fila 3, stageLine === 2):
+      //    Baja PRIMERO el alumno más alejado de la escalera (mismo orden que TopWave) y se incorpora
+      //    justo detrás del último alumno de TopWave cuando este pasa por su lado (fila 5) hacia la escalera.
+      const topWave = students
+        .filter((s) => s.stageLine === 1)
+        .sort((a, b) => isLeft ? (b.stageCol - a.stageCol) : (a.stageCol - b.stageCol));
+
+      const bottomWave = students
+        .filter((s) => s.stageLine === 2)
+        .sort((a, b) => isLeft ? (b.stageCol - a.stageCol) : (a.stageCol - b.stageCol));
+
+      const allStageCols = students.map((s) => s.stageCol);
+      const outerLoopCol = isLeft
+        ? Math.max(...allStageCols) + 1
+        : Math.min(...allStageCols) - 1;
+
+      let descentCursor = stageReadyEnd;
+      let lastTopPassOverFirstBottomTime = stageReadyEnd;
+      let maxStudentsStandingEnd = stageReadyEnd;
+
+      const firstBottomStudent = bottomWave[0];
+
+      topWave.forEach((st, idx) => {
+        const standRow = st.seat2Row - 1;
+
+        // Momento exacto en que el último alumno de la fila superior pasa por fila 5
+        // a la altura de la columna del primer alumno (más alejado) de la fila 3/inferior
+        if (idx === topWave.length - 1 && firstBottomStudent) {
+          const ptsToFirstBottomCol = buildPath([
+            { c: st.stageCol, r: st.stageRow },
+            { c: outerLoopCol, r: st.stageRow },
+            { c: outerLoopCol, r: 5 },
+            { c: firstBottomStudent.stageCol, r: 5 }
+          ]);
+          // Sale inmediatamente detrás del último de la fila 1 (+2.2 pasos de separación)
+          lastTopPassOverFirstBottomTime = descentCursor + pathLength(ptsToFirstBottomCol) + 1.2;
+        }
+
+        const descentPts = buildPath([
+          { c: st.stageCol, r: st.stageRow },
+          { c: outerLoopCol, r: st.stageRow },
+          { c: outerLoopCol, r: 5 },
+          { c: stairCol, r: 5 },
+          { c: stairCol, r: 11 },
+          { c: aisleCol, r: 11 },
+          { c: aisleCol, r: standRow },
+          { c: st.seat2Col, r: standRow }
+        ]);
+
+        const endT = addSeg(
+          st,
+          descentCursor,
+          descentPts,
+          `${cls.label} · ${st.name}: Vuelta por ${colToLetter(outerLoopCol)}→fila 5, escalera ${colToLetter(stairCol)} y pasillo 11 hacia ${colToLetter(st.seat2Col)}${standRow}`
+        );
+        if (endT > maxStudentsStandingEnd) maxStudentsStandingEnd = endT;
+        descentCursor += 2.4;
+      });
+
+      // El primer alumno de la fila 3 (más alejado de la escalera) baja en fila 5 siguiendo al último de la fila 1
+      let bottomWaveCursor = lastTopPassOverFirstBottomTime;
+
+      bottomWave.forEach((st, idx) => {
+        const standRow = st.seat2Row - 1;
+        const descentPts = buildPath([
+          { c: st.stageCol, r: st.stageRow },
+          { c: st.stageCol, r: 5 },
+          { c: stairCol, r: 5 },
+          { c: stairCol, r: 11 },
+          { c: aisleCol, r: 11 },
+          { c: aisleCol, r: standRow },
+          { c: st.seat2Col, r: standRow }
+        ]);
+
+        const endT = addSeg(
+          st,
+          bottomWaveCursor,
+          descentPts,
+          `${cls.label} · ${st.name}: Bajando desde ${colToLetter(st.stageCol)}4 siguiendo fila 1 hacia ${colToLetter(st.seat2Col)}${standRow}`
+        );
+        if (endT > maxStudentsStandingEnd) maxStudentsStandingEnd = endT;
+
+        // El siguiente en bottomWave está 1 columna más cerca de la escalera;
+        // como el anterior avanza 1 columna por paso hacia la escalera, esperar 3.4 pasos mantiene 2.4 celdas libres entre ellos.
+        if (idx < bottomWave.length - 1) {
+          const colStepDiff = Math.abs(bottomWave[idx + 1].stageCol - st.stageCol);
+          bottomWaveCursor += colStepDiff + 2.4;
+        }
+      });
+
+      const tProfeReturn = addSeg(
+        profe,
+        maxStudentsStandingEnd + 2,
+        [
+          { c: COLS.U, r: 6 },
+          { c: COLS.U, r: 5 },
+          { c: stairCol, r: 5 },
+          { c: stairCol, r: 11 },
+          { c: aisleCol, r: 11 },
+          { c: aisleCol, r: profeAisleRow },
+          { c: cls.profeSeatCol, r: profeAisleRow }
+        ],
+        `${cls.label}: Docente regresando por escalera ${colToLetter(stairCol)} y pasillo 11 a ${colToLetter(cls.profeSeatCol)}${profeAisleRow}`
+      );
+
+      const reSitStart = tProfeReturn + 3;
+      addSeg(
+        profe,
+        reSitStart,
+        [
+          { c: cls.profeSeatCol, r: profeAisleRow },
+          { c: cls.profeSeatCol, r: cls.profeSeatRow }
+        ],
+        `${cls.label}: Docente sentado en ${colToLetter(cls.profeSeatCol)}${cls.profeSeatRow}`
+      );
+
+      students.forEach((st) => {
+        const standRow = st.seat2Row - 1;
+        addSeg(
+          st,
+          reSitStart,
+          [
+            { c: st.seat2Col, r: standRow },
+            { c: st.seat2Col, r: st.seat2Row }
+          ],
+          `${cls.label} · ${st.name}: Sentado en ${colToLetter(st.seat2Col)}${st.seat2Row}`
+        );
+      });
+
+      const clsEnd = reSitStart + 8;
+      classStageWindows[cls.id] = { start: clsStart, end: clsEnd };
+      stageCursor = clsEnd + 4;
     });
 
-    const tProfeExitEnd = addSeg(
-      profe,
-      maxStudentExitEnd + 1,
-      [
-        { c: COLS.AE, r: 10 },
-        { c: COLS.AE, r: 64 }
-      ],
-      'Saliendo del teatro por AE64'
-    );
+    const phase2End = stageCursor;
 
-    const totalSteps = Math.ceil(tProfeExitEnd) + 6;
-    actors.push(profe, ...students);
+    // =========================================================================
+    // FASE 3: SALIDA ORDENADA DE LOS 6 CURSOS TRAS REGRESO DE 4°F
+    // =========================================================================
+    const leftExitOrder = ['4C', '4B', '4A'];
+    const rightExitOrder = ['4F', '4E', '4D'];
+    let maxPhase3End = phase2End;
+
+    [leftExitOrder, rightExitOrder].forEach((sideOrder) => {
+      let sideAisleCursor = phase2End + 2;
+
+      sideOrder.forEach((clsId) => {
+        const bundle = classBundles.find((b) => b.cls.id === clsId);
+        const { cls, profe, students } = bundle;
+        const isLeft = cls.side === 'left';
+        const aisleCol = cls.aisleCol;
+
+        const descGroups = [...new Set(students.map((s) => s.group))].sort((a, b) => b - a);
+
+        descGroups.forEach((grp) => {
+          const grpStudents = students
+            .filter((s) => s.group === grp)
+            .sort((a, b) => isLeft ? (b.seat2Col - a.seat2Col) : (a.seat2Col - b.seat2Col));
+
+          let rowBase = sideAisleCursor;
+          let prevStart = -Infinity;
+          let lastJunction = rowBase;
+
+          grpStudents.forEach((st) => {
+            const standRow = st.seat2Row - 1;
+            const distToAisle = 1 + Math.abs(st.seat2Col - aisleCol);
+            const startT = Math.max(rowBase, prevStart + 1.5);
+            prevStart = startT;
+
+            const junctionT = startT + distToAisle;
+            if (junctionT > lastJunction) lastJunction = junctionT;
+
+            const endT = addSeg(
+              st,
+              startT,
+              [
+                { c: st.seat2Col, r: st.seat2Row },
+                { c: st.seat2Col, r: standRow },
+                { c: aisleCol, r: standRow },
+                { c: aisleCol, r: ROW_MAX + 2 }
+              ],
+              `${cls.label} · ${st.name}: Saliendo por pasillo designado ${colToLetter(aisleCol)}`
+            );
+            if (endT > maxPhase3End) maxPhase3End = endT;
+          });
+
+          sideAisleCursor = lastJunction + 1.5;
+        });
+
+        const profeStandRow = cls.profeSeatRow - 1;
+        const profeExitEnd = addSeg(
+          profe,
+          sideAisleCursor + 1,
+          [
+            { c: cls.profeSeatCol, r: cls.profeSeatRow },
+            { c: cls.profeSeatCol, r: profeStandRow },
+            { c: aisleCol, r: profeStandRow },
+            { c: aisleCol, r: ROW_MAX + 2 }
+          ],
+          `${cls.label}: Docente cerrando salida por pasillo designado ${colToLetter(aisleCol)}`
+        );
+        if (profeExitEnd > maxPhase3End) maxPhase3End = profeExitEnd;
+        sideAisleCursor += 4;
+      });
+    });
+
+    const totalSteps = Math.ceil(maxPhase3End) + 6;
 
     return {
-      actors,
-      profe,
-      students,
+      actors: allActors,
       milestones: {
-        stage1Start: 0,
-        stage1End,
-        stage2Start: stage1End,
-        stage2End,
-        stage3Start: stage2End,
-        stage3End,
-        stage4Start: stage3End,
-        stage4End,
-        stage5Start: stage4End,
-        stage5End: totalSteps,
+        phase1Start: 0,
+        phase1End,
+        classStageWindows,
+        phase2Start: phase1End,
+        phase2End,
+        phase3Start: phase2End,
+        phase3End: totalSteps,
         totalSteps
       }
     };
@@ -378,10 +666,10 @@ window.TheaterApp = window.TheaterApp || {};
 
   function evaluateActor(actor, step) {
     const segs = actor.segments;
-    if (!segs.length) return { c: COLS.AE, r: 34, label: 'En espera' };
+    if (!segs.length) return { c: COLS.AE, r: 40, label: 'En espera' };
     if (step <= segs[0].startStep) {
       const p = segs[0].pts[0];
-      return { c: p.c, r: p.r, label: 'En posición inicial' };
+      return { c: p.c, r: p.r, label: 'En acceso de entrada' };
     }
     for (let i = 0; i < segs.length; i++) {
       const seg = segs[i];
